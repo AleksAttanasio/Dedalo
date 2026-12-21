@@ -28,6 +28,8 @@ Anche `label` e `noLabel` sono facoltativi: `label` mostra il nome dell'oggetto 
 | `type` | Campi propri |
 | --- | --- |
 | `room` | `x`, `y`, `w`, `h`, `shape`; per le forme libere `pts` (da 0 a 1 rispetto al riquadro) e `smooth` |
+| `area` | `kind` e gli stessi campi di `room` |
+| `path` | `kind`, `pts`, `w`, `smooth`; il verso di `pts` è quello della freccia |
 | `corridor`, `wall` | `pts` (elenco di `[x, y]`), `w` |
 | `door` | `kind`, `x`, `y`, `w`; per `window` e `hole` anche `sill`, `tall` e `pass` |
 | `stair` | `kind`, `w`, estremi `a` e `b` con `level`, `x`, `y` |
@@ -39,9 +41,13 @@ Valori ammessi:
 - `shape`: `square`, `rect`, `circle`, `ellipse`, `semi`, `tri`, `hex`, `oct`, `L`, `T`, `cross`, `free`
 - `kind` delle porte: `door`, `double`, `locked`, `secret`, `gate`, `open`, `window`, `hole`
 - `kind` delle scale: `stairs`, `ramp`, `spiral`, `ladder`, `lift`, `hatch`
+- `kind` delle zone (`area`): `water`, `grass`, `sand`, `mud`, `rock`, `ice`, `lava`, `hazard`, `zone`
+- `kind` dei tracciati (`path`): `road`, `trail`, `stream`, `rail`, `fence`, `route`, `line`
 - `kind` dei punti: `enemy`, `boss`, `item`, `key`, `checkpoint`, `poi`, `interact`, `npc`, `trap`, `start`, `exit`, `note`
 
 Per finestre e buchi `sill` è la distanza da terra e `tall` l'altezza, in metri; `pass` indica se ci si può passare. Sono facoltativi: senza, una finestra sta a 1 m da terra, è alta 1,2 m e non è attraversabile; un buco parte da terra, è alto 1,8 m ed è attraversabile.
+
+Le versioni che non conoscono `area` e `path` scartano questi oggetti all'apertura.
 
 ## Annotazioni
 

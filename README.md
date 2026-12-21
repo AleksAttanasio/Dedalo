@@ -18,6 +18,7 @@ Al primo avvio il sistema chiede una conferma, perché l'app non è firmata con 
 ## Cosa fa
 
 - **Disegno su griglia:** stanze in undici forme, a poligono o a mano libera, corridoi, muri interni, porte, finestre, buchi nei muri e testi.
+- **Terreno:** acqua, vegetazione, lava e altre zone, strade, sentieri e corsi d'acqua, con forme o a mano libera.
 - **Più livelli collegati:** scale, rampe, ascensori e botole uniscono i piani. La vista esplosa li mostra tutti insieme.
 - **Annotazioni:** ambientazione, descrizione, nemici, oggetti, eventi e campi liberi per ogni stanza, più note in qualsiasi punto della mappa.
 - **Punti sulla mappa:** nemici, boss, chiavi, checkpoint, trappole, PNG, inizio e uscita.

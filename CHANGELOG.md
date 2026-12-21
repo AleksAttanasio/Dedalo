@@ -2,6 +2,8 @@
 
 ## Prossima versione
 
+- Zone di terreno con il nuovo strumento `Z`: acqua, vegetazione, sabbia, fango, rocce, ghiaccio, lava e altre, con forme, a poligono o a mano libera
+- Strade, sentieri, corsi d'acqua, binari, recinzioni e percorsi con il nuovo strumento `L`, a mano libera o a tratti
 - Nomi di nemici, oggetti, porte, scale e muri sulla mappa: tutti insieme con `N`, oppure scelti uno per uno
 - Nomi degli asset importabili da Unreal Engine, da file o da cartella, in **Asset di gioco**
 - Un asset assegnabile a ogni nemico, nelle stanze e sulla mappa

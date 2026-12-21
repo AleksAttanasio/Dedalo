@@ -21,6 +21,8 @@ Il logo in alto a sinistra apre il menu delle mappe: nuova, apri, salva, esporta
 | **Porta** | Clic su un muro: la porta si aggancia e ne segue la direzione |
 | **Finestra o buco nel muro** | Scegli tipo e larghezza, poi clic su un muro |
 | **Scala tra livelli** | Scegli tipo e destinazione, poi trascina dall'inizio alla fine |
+| **Zona di terreno** | Scegli il tipo, poi traccia il contorno a mano libera, a poligono o con una forma |
+| **Strada o tracciato** | Scegli il tipo e la larghezza, poi traccia a mano libera o a tratti |
 | **Punto** | Scegli il tipo e fai clic sulla mappa |
 | **Annotazione** | Clic in un punto qualsiasi, anche fuori dalle stanze, poi scrivi |
 | **Testo** | Clic nel punto in cui scrivere |
@@ -34,6 +36,23 @@ Per cambiare la forma di una stanza fai doppio clic su di essa: trascina i punti
 Gli oggetti si agganciano alla griglia ogni mezza cella. Puoi cambiare passo, o disattivare l'aggancio, nella sezione **Disegno** a destra. Lì imposti anche a quanti metri corrisponde una cella.
 
 Spostando una stanza si spostano anche le porte e i punti al suo interno. Per evitarlo togli la spunta a **Le stanze trascinano contenuto e porte**.
+
+## Terreno, strade e altri dettagli
+
+Zone e tracciati si disegnano sopra il pavimento e sotto i muri, dentro o fuori dalle stanze. Compaiono anche nella vista esplosa e nelle immagini esportate, con la loro voce nella legenda.
+
+- **Zona di terreno** (`Z`): acqua, vegetazione, sabbia, fango, rocce e macerie, neve e ghiaccio, lava, zona pericolosa, zona generica.
+- **Strada o tracciato** (`L`): strada, sentiero, corso d'acqua, binari, recinzione, percorso con freccia, linea.
+
+Nella barra in basso scegli il tipo e il modo di disegnare. **Curva** arrotonda il contorno o la linea; **Ripeti** tiene attivo lo strumento per disegnarne più di uno. Il percorso ha la freccia nel verso in cui lo tracci.
+
+Dopo averli disegnati puoi cambiare tipo, misure, colore e note a destra. Trascina i punti di un tracciato per correggerlo; di una zona modifichi il contorno con un doppio clic, come per le stanze.
+
+Se una zona o un tracciato sta tutto dentro una stanza, la segue quando la sposti. Se ne attraversa più di una, resta fermo. Per selezionare una stanza coperta da una zona usa l'elenco a sinistra.
+
+Dove si sovrappongono, le zone restano sotto i tracciati e i corsi d'acqua sotto le strade. Tra due zone decidi tu con **Porta avanti** e **Porta indietro**.
+
+I documenti esportati elencano il terreno di ogni livello, con misure e note, e quello che tocca ciascuna stanza.
 
 ## Nomi sulla mappa
 

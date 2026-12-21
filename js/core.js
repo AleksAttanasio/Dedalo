@@ -22,6 +22,8 @@ const ICONS = {
   wall: 'M3 5h18v14H3zM3 12h18M9 5v7M15 12v7',
   door: 'M5 20V4a15 15 0 0 1 15 16M2 20h3M20 20h2',
   window: 'M4 4h16v16H4zM12 4v16M4 12h16',
+  area: 'M3 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 12.5c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 18c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
+  path: 'M8 3L4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3',
   hole: 'M3 5h18v14H3zM8 9l3 1.5L14 8l3 3-1 4-3.5-1L9 16l-2-3z',
   note: 'M4 4h16v12H11l-5 4v-4H4zM8 8.5h8M8 12h5',
   stairs: 'M3 20h5v-4h4v-4h4V8h5',
@@ -103,8 +105,21 @@ const STAIRS = {
   stairs: { label: 'Scala', run: true }, ramp: { label: 'Rampa', run: true }, spiral: { label: 'Scala a chiocciola' },
   ladder: { label: 'Scala a pioli' }, lift: { label: 'Ascensore' }, hatch: { label: 'Botola' }
 };
-const TYPES = { room: 'Stanza', corridor: 'Corridoio', wall: 'Muro', door: 'Porta', stair: 'Scala', marker: 'Punto', text: 'Testo' };
-const typeName = e => isOpening(e) || e.type === 'marker' && e.kind === 'note' ? (DOORS[e.kind] || MARKERS[e.kind].label) : TYPES[e.type];
+/* Terreno: zone (superfici) e tracciati (linee), disegnati sul pavimento e sotto i muri. w è la larghezza proposta. */
+const AREAS = {
+  water: { label: 'Acqua', color: '#3b86c8' }, grass: { label: 'Vegetazione', color: '#4f8a45' }, sand: { label: 'Sabbia', color: '#c9ab6a' },
+  mud: { label: 'Fango', color: '#6e5136' }, rock: { label: 'Rocce e macerie', color: '#7d7a78' }, ice: { label: 'Neve e ghiaccio', color: '#b4d8e8' },
+  lava: { label: 'Lava', color: '#d9481c' }, hazard: { label: 'Zona pericolosa', color: '#a3b52c' }, zone: { label: 'Zona generica', color: '#8d78c9' }
+};
+const PATHS = {
+  road: { label: 'Strada', color: '#85807a', w: 2 }, trail: { label: 'Sentiero', color: '#a5835a', w: .8 }, stream: { label: 'Corso d’acqua', color: '#3b86c8', w: 1.5 },
+  rail: { label: 'Binari', color: '#b0a59a', w: 1.2 }, fence: { label: 'Recinzione', color: '#b58a55', w: .4 }, route: { label: 'Percorso', color: '#f5c542', w: .2 }, line: { label: 'Linea', color: '#d0d0d8', w: .15 }
+};
+const isGround = e => e.type === 'area' || e.type === 'path', groundKind = e => (e.type === 'area' ? AREAS : PATHS)[e.kind];
+/* Stanze e zone hanno la stessa geometria: riquadro, forma e rotazione. */
+const isBox = e => e.type === 'room' || e.type === 'area';
+const TYPES = { room: 'Stanza', corridor: 'Corridoio', wall: 'Muro', door: 'Porta', stair: 'Scala', marker: 'Punto', text: 'Testo', area: 'Zona', path: 'Tracciato' };
+const typeName = e => isGround(e) ? groundKind(e).label : isOpening(e) || e.type === 'marker' && e.kind === 'note' ? (DOORS[e.kind] || MARKERS[e.kind].label) : TYPES[e.type];
 const SETTINGS_LIST = ['Atrio', 'Armeria', 'Biblioteca', 'Caverna', 'Cripta', 'Cucina', 'Dormitorio', 'Esterno', 'Foresta', 'Giardino', 'Hangar', 'Laboratorio', 'Magazzino', 'Mensa', 'Miniera', 'Prigione', 'Rovine', 'Sala del trono', 'Santuario', 'Sala macchine', 'Ufficio'];
 const SWATCHES = ['#55565e', '#6b5f55', '#7a4a45', '#76623a', '#4e6a4a', '#3f6a6a', '#456087', '#5b5089', '#7a4c74'];
 
@@ -220,8 +235,9 @@ function sanitizeProject(d) {
   p.els = d.els.filter(e => {
     if (!e || !TYPES[e.type] || !ids.has(String(e.level))) return false;
     if (e.color && !/^#[0-9a-f]{6}$/i.test(e.color)) e.color = null;
-    if (e.type === 'room') return [e.x, e.y, e.w, e.h].every(Number.isFinite) && e.w > 0 && e.h > 0 && (SHAPES[e.shape] || (Array.isArray(e.pts) && e.pts.length > 2 && e.pts.every(pt)));
-    if (e.type === 'corridor' || e.type === 'wall') return Array.isArray(e.pts) && e.pts.length > 1 && e.pts.every(pt) && e.w > 0;
+    if (isGround(e) && !Object.hasOwn(e.type === 'area' ? AREAS : PATHS, e.kind)) return false;
+    if (isBox(e)) return [e.x, e.y, e.w, e.h].every(Number.isFinite) && e.w > 0 && e.h > 0 && (SHAPES[e.shape] || (Array.isArray(e.pts) && e.pts.length > 2 && e.pts.every(pt)));
+    if (e.type === 'corridor' || e.type === 'wall' || e.type === 'path') return Array.isArray(e.pts) && e.pts.length > 1 && e.pts.every(pt) && e.w > 0;
     if (e.type === 'stair') return STAIRS[e.kind] && e.w > 0 && [e.a, e.b].every(k => k && ids.has(k.level) && Number.isFinite(k.x) && Number.isFinite(k.y));
     if (e.type === 'door' && !DOORS[e.kind]) return false;
     if (e.type === 'marker' && !MARKERS[e.kind]) return false;
@@ -283,6 +299,12 @@ function smoothClosed(P) {
   }
   return out;
 }
+/* Curva aperta che passa per tutti i punti. */
+function smoothOpen(P) {
+  const out = [];
+  for (let i = 0; i < P.length - 1; i++) out.push(...smoothClosed([P[Math.max(0, i - 1)], P[i], P[i + 1], P[Math.min(P.length - 1, i + 2)]]).slice(8, 16));
+  return [...out, P.at(-1)];
+}
 
 /* Valori derivati, svuotati a ogni modifica della mappa. */
 const geo = {
@@ -297,6 +319,8 @@ function toWorld(el, pts) {
 }
 const roomVerts = el => toWorld(el, unitPts(el));
 const roomPoly = el => geo.memo('p' + el.id, () => { const v = roomVerts(el); return el.smooth ? smoothClosed(v) : v; });
+const pathLine = el => geo.memo('q' + el.id, () => el.smooth && el.pts.length > 2 ? smoothOpen(el.pts) : el.pts);
+const lineLength = pts => pts.reduce((s, q, i) => i ? s + dist(q, pts[i - 1]) : 0, 0);
 /* Punto interno più "largo": serve per piazzare il nome anche in stanze concave. */
 const roomCenter = el => geo.memo('c' + el.id, () => {
   const P = roomPoly(el), b = boundsOf(P), mid = [b.x + b.w / 2, b.y + b.h / 2];
@@ -317,8 +341,8 @@ const levelEls = (p, lid) => geo.memo('l' + lid, () => p.els.filter(e => onLevel
 const levelIndex = (p, lid) => p.levels.findIndex(l => l.id === lid);
 
 function elPoints(el, lid) {
-  if (el.type === 'room') return roomPoly(el);
-  if (el.pts) return el.pts.flatMap(([x, y]) => [[x - el.w / 2, y - el.w / 2], [x + el.w / 2, y + el.w / 2]]);
+  if (isBox(el)) return roomPoly(el);
+  if (el.pts) return (el.type === 'path' ? pathLine(el) : el.pts).flatMap(([x, y]) => [[x - el.w / 2, y - el.w / 2], [x + el.w / 2, y + el.w / 2]]);
   if (el.type === 'stair') {
     const r = el.w / 2, ends = STAIRS[el.kind].run || !lid ? [el.a, el.b] : [el.a.level === lid ? el.a : null, el.b.level === lid ? el.b : null].filter(Boolean);
     return ends.flatMap(e => [[e.x - r, e.y - r], [e.x + r, e.y + r]]);
@@ -370,6 +394,12 @@ function openingShape(e, depth) {
 const roomAt = (p, lid, pt) => levelEls(p, lid).findLast(e => e.type === 'room' && inPoly(pt, roomPoly(e)));
 const spaceAt = (p, lid, pt) => roomAt(p, lid, pt) || levelEls(p, lid).findLast(e => e.type === 'corridor' && lineDist(pt, e.pts) <= e.w / 2);
 const markersIn = (p, el) => levelEls(p, el.level).filter(m => m.type === 'marker' && spaceAt(p, el.level, [m.x, m.y]) === el);
+/* Zone e tracciati che toccano una stanza o un corridoio. */
+const groundIn = (p, el) => levelEls(p, el.level).filter(isGround).filter(g => {
+  const inside = q => el.type === 'room' ? inPoly(q, roomPoly(el)) : lineDist(q, el.pts) <= el.w / 2;
+  if (g.type === 'path') { const L = pathLine(g); return L.some((q, i) => { if (!i) return inside(q); const a = L[i - 1], n = Math.ceil(dist(a, q) / .5); for (let k = 1; k <= n; k++) if (inside([a[0] + (q[0] - a[0]) * k / n, a[1] + (q[1] - a[1]) * k / n])) return true; return false; }); }
+  return inside(roomCenter(g)) || roomPoly(g).some(inside) || (el.type === 'room' ? inPoly(roomCenter(el), roomPoly(g)) : el.pts.some(q => inPoly(q, roomPoly(g))));
+});
 
 /* Punti della stanza da mostrare in ciascuna lista. Quelli con lo stesso nome di una voce della lista sono la voce stessa, già collocata: non si ripetono. */
 const LIST_KINDS = { enemies: ['enemy', 'boss'], items: ['item', 'key'], events: ['interact', 'trap', 'npc', 'checkpoint'] };
@@ -453,6 +483,10 @@ function demoProject() {
   setRoomVerts(den, [[14, -4], [19, -6], [23, -2], [21, 4], [15, 4]]);
   add('corridor', c2, 'Fenditura', { pts: [[7, -1], [14, -1]], w: 1.5 });
   add('marker', c2, 'Madre delle larve', { kind: 'boss', x: 20.5, y: 1.5 }); add('marker', c2, 'Riva', { kind: 'checkpoint', x: -10, y: 4 }); add('marker', c2, 'Sbocco', { kind: 'exit', x: 20.5, y: -3.5 }); add('marker', c2, 'Relitto', { kind: 'poi', x: -6, y: -4 });
+  const pool = add('area', c2, 'Acqua bassa', { kind: 'water', shape: 'free', smooth: true, pts: [] }, { desc: 'Profonda 40 cm, rallenta il movimento.' });
+  setRoomVerts(pool, [[-8, -3], [-3, -5], [3, -3], [3.5, .5], [0, 2], [-4, 3.5], [-8.5, 2.5]]);
+  add('path', g, 'Strada del sagrato', { kind: 'road', smooth: true, w: 2, pts: [[0, 6], [0, 9], [-4, 11], [-11, 11]] });
+  add('path', c2, 'Sentiero della riva', { kind: 'trail', smooth: true, w: .7, pts: [[13.5, -1], [7, -1], [5.5, 1.5], [1.5, 3.4], [-2.2, 4.4], [-5, 6.5], [-9, 5.5]] });
   add('stair', g, 'Scala dell’abside', { kind: 'stairs', w: 2, a: { level: g.id, x: 1.5, y: -8.8 }, b: { level: c1.id, x: 1.5, y: -12 } });
   add('stair', c1, 'Pozzo', { kind: 'spiral', w: 2, a: { level: c1.id, x: -2.5, y: -8.5 }, b: { level: c2.id, x: -2.5, y: -6 } });
   return p;
