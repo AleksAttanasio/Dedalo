@@ -11,7 +11,7 @@ L'editor è una pagina HTML con CSS e JavaScript, senza dipendenze né passaggi 
 | `js/app.js` | Stato, strumenti, pannelli, tastiera |
 | `macos/` | App Mac in Swift con WKWebView |
 | `windows/` | App Windows in C# con WebView2 |
-| `test/` | Collaudo dell'app Windows e immagini della documentazione |
+| `test/` | Prove dell'importazione da Unreal, collaudo dell'app Windows e immagini della documentazione |
 
 I quattro file JavaScript condividono lo stesso spazio dei nomi e vanno caricati nell'ordine della tabella.
 
@@ -22,6 +22,12 @@ python3 -m http.server 4173
 ```
 
 Poi apri <http://localhost:4173>. Le mappe salvate nel browser sono separate da quelle delle app.
+
+Le prove sull'importazione degli asset richiedono solo Node:
+
+```bash
+node test/asset.mjs
+```
 
 ## Compilare
 

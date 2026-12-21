@@ -21,7 +21,7 @@ Al primo avvio il sistema chiede una conferma, perché l'app non è firmata con 
 - **Più livelli collegati:** scale, rampe, ascensori e botole uniscono i piani. La vista esplosa li mostra tutti insieme.
 - **Annotazioni:** ambientazione, descrizione, nemici, oggetti, eventi e campi liberi per ogni stanza.
 - **Punti sulla mappa:** nemici, boss, chiavi, checkpoint, trappole, PNG, inizio e uscita.
-- **Asset di gioco:** una libreria di nomi completi, da richiamare nei testi con `@`.
+- **Asset di gioco:** una libreria di nomi completi, da richiamare nei testi con `@` e assegnare ai nemici, importabile da Unreal Engine.
 - **Esportazione:** un pacchetto ZIP con immagini PNG, annotazioni in Markdown e la mappa riapribile.
 
 ![Vista esplosa di una mappa a tre livelli](docs/immagini/esploso.png)

@@ -52,7 +52,10 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         let a = NSAlert(error: e); a.messageText = "Salvataggio non riuscito"; a.beginSheetModal(for: window)
     }
     func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
-        let o = NSOpenPanel(); o.allowedContentTypes = [.json]; o.allowsMultipleSelection = false
+        // Una mappa è un solo file JSON; gli asset di Unreal arrivano da più file o da una cartella.
+        let o = NSOpenPanel(); o.allowsMultipleSelection = p.allowsMultipleSelection
+        if p.allowsDirectories { o.canChooseDirectories = true; o.canChooseFiles = false; o.allowsMultipleSelection = false }
+        else if !p.allowsMultipleSelection { o.allowedContentTypes = [.json] }
         o.beginSheetModal(for: window) { completionHandler($0 == .OK ? o.urls : nil) }
     }
 }

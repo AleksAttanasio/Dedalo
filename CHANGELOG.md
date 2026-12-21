@@ -3,6 +3,8 @@
 ## Prossima versione
 
 - Nomi di nemici, oggetti, porte, scale e muri sulla mappa: tutti insieme con `N`, oppure scelti uno per uno
+- Nomi degli asset importabili da Unreal Engine, da file o da cartella, in **Asset di gioco**
+- Un asset assegnabile a ogni nemico, nelle stanze e sulla mappa
 
 ## 1.0.0
 

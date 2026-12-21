@@ -45,6 +45,8 @@ Valori ammessi:
 
 `ann` contiene i testi `setting`, `desc` e `tags`, e gli elenchi `enemies`, `items`, `events` e `fields`. Le voci degli elenchi hanno `name`, `note` e, tranne in `fields`, `qty`.
 
+L'asset di un nemico è il campo facoltativo `asset`, scritto come `@tag`: nelle voci di `enemies` e, per i punti `enemy` e `boss`, direttamente in `ann`.
+
 Nei testi gli asset compaiono come `@tag`. In livelli e oggetti il campo `assets` ripete i nomi completi degli asset citati: serve a chi legge il file e viene ricalcolato all'apertura.
 
 ## Esempio

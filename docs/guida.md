@@ -58,6 +58,17 @@ Ogni stanza ha un codice come `3.01`: il primo numero è il livello, contato dal
 
 In **Asset di gioco** inserisci i nomi completi degli asset, uno per riga, per esempio `SM_Crypt_Wall_Broken_01`. Poi scrivi `@` in un testo per richiamarli con un tag breve. Nei documenti esportati al posto del tag compare il nome completo.
 
+Nella stessa finestra puoi importare i nomi da un progetto di Unreal Engine:
+
+- **Importa cartella Unreal** legge i nomi di tutti i file `.uasset` e `.umap` della cartella scelta e delle sue sottocartelle. Scegli `Content` o una sua parte.
+- **Importa file Unreal** accetta singoli `.uasset` e `.umap`, elenchi `.txt` (anche riferimenti copiati dal Content Browser), tabelle `.csv` e `.json`.
+
+Prima di importare puoi filtrare per prefisso, per esempio solo `BP_`, e togliere la spunta a ciò che non serve. Dedalo legge soltanto i nomi: modelli e texture restano nel progetto. Se due asset in cartelle diverse hanno lo stesso nome, in libreria entra il percorso completo.
+
+### Asset dei nemici
+
+Ogni nemico può avere un asset: nel pannello della stanza usa il campo **Asset del nemico** sotto la voce, per un punto Nemico o Boss il campo **Asset**. L'elenco mostra la libreria e si filtra mentre scrivi. Il segnaposto porta con sé l'asset quando colloca il nemico sulla mappa.
+
 ## Salvare ed esportare
 
 Le mappe si salvano da sole. **Salva file** ne crea una copia `.dedalo.json`, che riapri con **Apri file** o trascinandola nell'area di disegno.
