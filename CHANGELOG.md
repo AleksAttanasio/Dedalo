@@ -3,6 +3,7 @@
 ## Prossima versione
 
 - Asset di gioco gestibili in gruppo: filtri, selezione multipla, eliminazione e sostituzione del testo in nomi e tag
+- Nome, tipo, asset e dettagli modificabili insieme per più nemici, con selezione rapida di quelli simili o della stessa stanza
 
 ## 1.1.0
 

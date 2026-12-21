@@ -405,6 +405,7 @@ function elementMenu() {
   const s = selEls(), e = s[0], one = s.length === 1, p = P(); if (!e) return [];
   return [one && { head: `${typeName(e)} · ${e.name}` }, one && { t: 'Rinomina', icon: 'text', k: 'F2', fn: () => rename(e.id) }, one && isBox(e) && { t: 'Modifica vertici', icon: 'nodes', k: 'doppio clic', fn: () => { if (S.mode === 'iso') setMode('plan'); editVerts(e); } },
     one && e.type === 'stair' && { t: 'Vai all’altro livello', icon: 'layers', fn: () => { const o = e.a.level === lvl().id ? e.b : e.a; activate(o.level); select([e.id]); } }, '-',
+    one && e.type === 'marker' && { t: 'Seleziona simili…', fn: () => menu(lastPtr.x, lastPtr.y, similarItems(e)) }, one && enemiesIn(e).length && { t: `Seleziona i nemici (${enemiesIn(e).length})`, fn: () => select(enemiesIn(e).map(x => x.id)) }, one && (e.type === 'marker' || enemiesIn(e).length) && '-',
     { t: 'Copia', k: '⌘C', fn: copySel }, { t: 'Duplica', k: '⌘D', fn: duplicate }, '-', { t: 'Porta avanti', k: ']', fn: () => order(1) }, { t: 'Porta in primo piano', k: '⇧]', fn: () => order(9) }, { t: 'Porta indietro', k: '[', fn: () => order(-1) }, { t: 'Porta in fondo', k: '⇧[', fn: () => order(-9) },
     p.levels.length > 1 && '-', p.levels.length > 1 && { t: 'Sposta su un altro livello…', fn: () => { menu(lastPtr.x, lastPtr.y, [{ head: 'Sposta in' }, ...p.levels.toReversed().map(l => ({ t: l.name, off: l.id === lvl().id, fn: () => toLevel(l.id) }))]); } }, '-',
     labelled(s).length && { t: 'Mostra il nome sulla mappa', on: allLabelled(s), fn: () => { const v = !allLabelled(s); s.forEach(x => setLabel(x, p.settings, v)); done(); } }, { t: s.every(x => x.locked) ? 'Sblocca' : 'Blocca', icon: 'lock', fn: () => { const v = !s.every(x => x.locked); s.forEach(x => x.locked = v); done(); } }, { t: 'Nascondi', icon: 'eyeOff', fn: () => { s.forEach(x => x.hidden = true); S.sel.clear(); done(); } }, { t: 'Elimina', icon: 'trash', k: '⌫', danger: 1, fn: removeSel }];
@@ -519,11 +520,25 @@ const F = {
   range: (k, v, a, b, s, n) => `<input type="range" data-k="${k}" value="${v}" min="${a}" max="${b}" step="${s}" aria-label="${n}">`,
   color: c => `<div class="sw"><button class="auto ${c ? '' : 'on'}" data-col="" title="Colore del tema" aria-label="Colore del tema"></button>${SWATCHES.map(s => `<button class="${s === c ? 'on' : ''}" style="background:${s}" data-col="${s}" title="${s}" aria-label="Colore ${s}"></button>`).join('')}<label class="${c && !SWATCHES.includes(c) ? 'on' : ''}" title="Colore personalizzato"><input type="color" data-k="el.color" value="${c || '#55565e'}" aria-label="Colore personalizzato"></label></div>`,
   /* Campo collegato alla libreria: mostra il nome completo, nella mappa resta il @tag. */
-  asset: (at, o, of = selEls()[0].id) => `<input class="note" type="text" data-ak="${at}" data-of="${of}" value="${esc(assignedAsset(P(), o))}" title="${esc(assignedAsset(P(), o))}" placeholder="Asset del nemico" aria-label="Asset del nemico" autocomplete="off">`,
+  asset: (at, o, of = selEls()[0].id, mixed) => `<input class="note" type="text" data-ak="${at}" data-of="${of}" value="${esc(assignedAsset(P(), o))}" title="${esc(assignedAsset(P(), o))}" placeholder="${mixed ? 'Asset diversi' : 'Asset del nemico'}" aria-label="Asset del nemico" autocomplete="off">`,
   /* Punto già sulla mappa: nome e dettagli sono quelli del punto stesso. */
   placed: m => { const M = MARKERS[m.kind], d = m.ann.desc, at = `data-k="mk.${m.id}.desc" placeholder="Dettagli" aria-label="Dettagli di ${esc(m.name)}"`; return `<div class="item"><span class="mk" style="color:${m.color || M.color}" title="${M.label}">${icon(M.icon, 15)}</span><input type="text" data-k="mk.${m.id}.name" value="${esc(m.name)}" aria-label="Nome (${M.label})"><button class="ib go" data-go="${m.id}" title="Vai al punto sulla mappa" aria-label="Vai a ${esc(m.name)}">${icon('right', 13)}</button>${/\n/.test(d) ? `<textarea class="note" ${at}>${esc(d)}</textarea>` : `<input class="note" type="text" ${at} value="${esc(d)}">`}${LIST_KINDS.enemies.includes(m.kind) ? F.asset('ann', m.ann, m.id) : ''}</div>`; },
   list: (k, t, rows, ph, pin, marks = []) => `<div class="sec"><h3>${t}<button class="ib" data-add="${k}" title="Aggiungi" aria-label="Aggiungi a ${t}">${icon('plus')}</button></h3>${rows.length ? rows.map((r, i) => k === 'fields' ? `<div class="item f"><input type="text" data-k="ann.fields.${i}.name" value="${esc(r.name)}" placeholder="Campo" aria-label="Nome del campo"><input type="text" data-k="ann.fields.${i}.note" value="${esc(r.note)}" placeholder="Valore" aria-label="Valore"><button class="ib" data-del="${k}.${i}" aria-label="Rimuovi">${icon('x', 13)}</button></div>` : `<div class="item"><input type="number" min="1" step="1" data-k="ann.${k}.${i}.qty" value="${+r.qty || 1}" aria-label="Quantità"><input type="text" data-k="ann.${k}.${i}.name" value="${esc(r.name)}" placeholder="${ph}" aria-label="Nome"><button class="ib" data-pin="${pin}.${k}.${i}" title="Aggiungi come punto sulla mappa" aria-label="Aggiungi come punto sulla mappa">${icon('pin', 13)}</button><button class="ib" data-del="${k}.${i}" title="Rimuovi" aria-label="Rimuovi">${icon('x', 13)}</button><input class="note" type="text" data-k="ann.${k}.${i}.note" value="${esc(r.note)}" placeholder="Dettagli" aria-label="Dettagli">${k === 'enemies' ? F.asset(`ann.${k}.${i}`, r) : ''}</div>`).join('') : ''}${marks.map(F.placed).join('')}</div>`
 };
+/* Proprietà comuni di più punti: valgono per i nemici selezionati o, se non ce ne sono, per tutti i punti. Un valore non uguale per tutti resta vuoto finché non se ne sceglie uno. */
+const isEnemy = e => e.type === 'marker' && LIST_KINDS.enemies.includes(e.kind);
+const groupOf = s => { const E = s.filter(isEnemy); return E.length ? E : s.filter(e => e.type === 'marker'); };
+function groupSec(s) {
+  const g = groupOf(s); if (!g.length) return ''; const E = isEnemy(g[0]), all = f => g.every(e => f(e) === f(g[0])), name = all(e => e.name), kind = all(e => e.kind), desc = all(e => e.ann.desc), same = all(e => e.ann.asset || '');
+  return `<div class="sec"><h3>${E ? 'Nemici' : 'Punti'} (${g.length})</h3>${F.fr('Nome', `<input type="text" data-k="grp.name" value="${name ? esc(g[0].name) : ''}" placeholder="${name ? '' : 'Nomi diversi'}" aria-label="Nome per tutti">`)}${F.fr('Tipo', F.sel('grp.kind', kind ? g[0].kind : '', [...(kind ? [] : [['', 'Tipi diversi']]), ...Object.entries(MARKERS).map(([a, b]) => [a, b.label])], 'Tipo per tutti'))}${E ? F.fr('Asset', F.asset('ann', same ? g[0].ann : {}, g.map(e => e.id).join(' '), !same)) : ''}<textarea data-k="grp.desc" placeholder="${desc ? 'Dettagli, comportamento, ricompense' : 'Dettagli diversi: ciò che scrivi li sostituisce tutti'}" aria-label="Dettagli per tutti">${desc ? esc(g[0].ann.desc) : ''}</textarea></div>`;
+}
+/* Selezione rapida di punti simili: stesso nome, stessa stanza o tutto il livello. */
+function similarItems(e) {
+  const p = P(), E = isEnemy(e), like = x => x.type === 'marker' && usable(x) && (E ? isEnemy(x) : x.kind === e.kind), L = levelEls(p, e.level).filter(like), r = spaceAt(p, e.level, [e.x, e.y]), what = E ? 'Nemici' : MARKERS[e.kind].plural || MARKERS[e.kind].label;
+  const it = (t, a) => ({ t: `${t} (${a.length})`, off: a.length < 2, fn: () => select(a.map(x => x.id)) });
+  return [{ head: 'Seleziona' }, it(`Con lo stesso nome`, L.filter(x => x.name === e.name)), r && it(`${what} in “${r.name}”`, markersIn(p, r).filter(like)), it(`${what} del livello`, L)];
+}
+const enemiesIn = e => ['room', 'corridor'].includes(e.type) ? markersIn(P(), e).filter(x => isEnemy(x) && usable(x)) : [];
 const assetRows = (p, o) => assetsIn(p, o).map(a => `<button data-asset="${esc(a.tag)}" title="${esc(a.name)}">${icon('cube', 14)}<span class="full">${esc(a.name)}</span></button>`).join('');
 const assetSec = (p, e) => `<div class="sec"><h3>Asset${e.type === 'text' ? '' : `<button class="ib" data-tagin title="Tagga un asset nelle note" aria-label="Tagga un asset nelle note">${icon('plus')}</button>`}</h3><div class="links" id="elAssets">${assetRows(p, e)}</div><p class="empty">Scrivi @ in qualsiasi testo per taggare un asset.</p></div>`;
 const levelOpts = () => P().levels.toReversed().map(l => [l.id, l.name]);
@@ -537,7 +552,7 @@ function renderPanel() {
     <div class="sec"><h3>Disegno</h3>${F.fr('Aggancio', F.sel('opt.snap', String(S.opt.snap), [['1', '1 cella'], ['0.5', 'Mezza cella'], ['0.25', 'Un quarto'], ['0', 'Libero']], 'Aggancio alla griglia'))}${F.fr('Una cella', F.num('set.metres', g.metres, 'm', 'min=".01"'))}${F.fr('Muri', F.range('set.wall', g.wall, .1, .6, .05, 'Spessore dei muri'))}${F.fr('Altri livelli', F.range('set.ghost', g.ghost, 0, 1, .05, 'Visibilità delle tracce degli altri livelli'))}${F.fr('Tema', F.sel('set.theme', g.theme, Object.entries(THEMES).map(([a, t]) => [a, t.label]), 'Tema'))}${F.chk('set.carry', g.carry, 'Le stanze trascinano contenuto e porte')}</div>`;
     const st = p.els.filter(e => e.type === 'stair'); if (st.length) h += `<div class="sec"><h3>Collegamenti tra livelli</h3><div class="links">${st.map(e => `<button data-go="${e.id}">${icon('stairs', 14)}<span class="nm">${esc(e.name)}</span><span class="cd">${esc(p.levels[levelIndex(p, e.a.level)].name)} → ${esc(p.levels[levelIndex(p, e.b.level)].name)}</span></button>`).join('')}</div></div>`;
   } else if (s.length > 1) {
-    h = `<div class="sec"><h2 style="font-size:15px;padding:5px 0">${s.length} oggetti selezionati</h2></div><div class="sec"><h3>Colore</h3>${F.color(s.every(e => e.color === s[0].color) ? s[0].color : null)}</div>${p.levels.length > 1 ? `<div class="sec">${F.fr('Livello', F.sel('multi.level', lvl().id, levelOpts(), 'Livello'))}</div>` : ''}${labelled(s).length ? `<div class="sec">${F.chk('el.showLabel', allLabelled(s), 'Mostra i nomi sulla mappa')}</div>` : ''}<div class="acts"><button class="soft" data-act="dup">Duplica</button><button class="soft danger" data-act="del">Elimina</button></div>`;
+    h = `<div class="sec"><h2 style="font-size:15px;padding:5px 0">${s.length} ${s.every(isEnemy) ? 'nemici' : 'oggetti'} selezionati</h2></div>${groupSec(s)}<div class="sec"><h3>Colore</h3>${F.color(s.every(e => e.color === s[0].color) ? s[0].color : null)}</div>${p.levels.length > 1 ? `<div class="sec">${F.fr('Livello', F.sel('multi.level', lvl().id, levelOpts(), 'Livello'))}</div>` : ''}${labelled(s).length ? `<div class="sec">${F.chk('el.showLabel', allLabelled(s), 'Mostra i nomi sulla mappa')}</div>` : ''}<div class="acts"><button class="soft" data-act="dup">Duplica</button><button class="soft danger" data-act="del">Elimina</button></div>`;
   } else {
     const e = s[0], a = e.ann, space = e.type === 'room' || e.type === 'corridor';
     h = `<div class="sec"><input type="text" class="title" data-k="el.name" value="${esc(e.name)}" aria-label="${e.type === 'text' ? 'Testo' : 'Nome'}"><div class="meta">${C[e.id] ? `<span>${C[e.id]}</span>` : ''}<span>${e.type === 'marker' ? MARKERS[e.kind].label : e.type === 'door' ? DOORS[e.kind] : e.type === 'stair' ? STAIRS[e.kind].label : typeName(e)}</span>${e.locked ? '<span>Bloccato</span>' : ''}</div></div>`;
@@ -556,7 +571,7 @@ function renderPanel() {
     else { h += F.fr('Posizione', F.num('el.x', e.x, 'X') + F.num('el.y', e.y, 'Y')); if (e.type === 'marker') h += F.fr('Tipo', F.sel('el.kind', e.kind, Object.entries(MARKERS).map(([a, b]) => [a, b.label]), 'Tipo di punto')); if (e.type === 'door') h += F.fr('Tipo', F.sel('el.kind', e.kind, Object.entries(DOORS), 'Tipo di porta o apertura')) + F.fr('Larghezza', F.num('el.w', e.w, '↔', 'min=".3"')) + F.fr('Rotazione', F.num('el.rot', e.rot, '°')) + (isOpening(e) ? F.fr('Da terra', F.num('el.sill', openingSize(e).sill, 'm', 'min="0"')) + F.fr('Altezza', F.num('el.tall', openingSize(e).tall, 'm', 'min=".1"')) + F.chk('el.pass', passable(e), 'Ci si può passare') : F.chk('el.flip', e.flip, 'Apri dall’altro lato') + F.chk('el.hinge', e.hinge, 'Cardini a destra')); if (e.type === 'text') h += F.fr('Dimensione', F.num('el.size', e.size, 'T', 'min=".2"')) + F.fr('Rotazione', F.num('el.rot', e.rot, '°')); }
     if (e.type !== 'text') h += F.chk('el.showLabel', labelShown(e, p.settings), 'Mostra il nome sulla mappa');
     if (e.type !== 'stair' && p.levels.length > 1) h += F.fr('Livello', F.sel('multi.level', e.level, levelOpts(), 'Livello'));
-    h += `</div><div class="sec"><h3>Colore</h3>${F.color(e.color)}</div><div class="acts">${isBox(e) ? '<button class="soft" data-act="verts">Modifica vertici</button>' : ''}${e.type === 'stair' ? '<button class="soft" data-act="other">Vai all’altro livello</button>' : ''}<button class="soft" data-act="dup">Duplica</button><button class="soft danger" data-act="del">Elimina</button></div>`;
+    h += `</div><div class="sec"><h3>Colore</h3>${F.color(e.color)}</div><div class="acts">${isBox(e) ? '<button class="soft" data-act="verts">Modifica vertici</button>' : ''}${e.type === 'stair' ? '<button class="soft" data-act="other">Vai all’altro livello</button>' : ''}${e.type === 'marker' ? '<button class="soft" data-act="similar" aria-haspopup="menu">Seleziona simili…</button>' : ''}${enemiesIn(e).length ? `<button class="soft" data-act="enemies">Seleziona i nemici (${enemiesIn(e).length})</button>` : ''}<button class="soft" data-act="dup">Duplica</button><button class="soft danger" data-act="del">Elimina</button></div>`;
   }
   const r = $('#right'), key = [...S.sel].join() + '|' + (s.length ? '' : lvl().id), y = r.dataset.key === key ? r.scrollTop : 0; r.innerHTML = h; if (innerWidth < 980 && r.dataset.key && r.dataset.key !== key) document.body.classList.toggle('noR', !s.length); r.dataset.key = key; r.scrollTop = y;
 }
@@ -569,6 +584,7 @@ function setField(k, v, input) {
   const p = P(), e = selEls()[0], [a, ...r] = k.split('.'); if (input.type === 'number') { if (v === '' || !Number.isFinite(+v)) return; v = +v; if (input.min !== '' && v < +input.min) return; } if (input.type === 'range') v = +v; if (input.type === 'checkbox') v = input.checked;
   if (a === 'prj') p.name = v; else if (a === 'lvl') lvl()[r[0]] = v; else if (a === 'set') p.settings[r[0]] = v; else if (a === 'opt') { S.opt[r[0]] = +v; saveOpen(); return; }
   else if (a === 'mk') { const m = byId(r[0]); if (!m) return; if (r[1] === 'name') m.name = v; else m.ann.desc = v; }
+  else if (a === 'grp') { if (!v && r[0] !== 'desc') return; for (const m of groupOf(selEls())) if (r[0] === 'desc') m.ann.desc = v; else m[r[0]] = v; }
   else if (a === 'multi') return; else if (a === 'ann') { const o = r.slice(0, -1).reduce((o, x) => o[x], e.ann); o[r.at(-1)] = v; }
   else if (a === 'box') { const b = { [r[0]]: v }; if (SHAPES[e.shape]?.ratio && (r[0] === 'w' || r[0] === 'h')) b.w = b.h = v; setBox(e, b); }
   else if (a === 'shape') { if (v === 'free') return; delete e.pts; e.shape = v; e.smooth = false; if (SHAPES[v].ratio) setBox(e, { w: Math.max(e.w, e.h), h: Math.max(e.w, e.h) }); }
@@ -577,7 +593,7 @@ function setField(k, v, input) {
   else if (r[0] === 'showLabel') selEls().forEach(x => setLabel(x, p.settings, v)); else if (r[0] === 'color') selEls().forEach(x => x.color = v); else e[r[0]] = v;
   changed(true);
 }
-$('#right').oninput = e => { const k = e.target.dataset.k; if (k && e.target.tagName !== 'SELECT') { setField(k, e.target.value, e.target); syncAssets(); if (['el.name', 'lvl.name', 'prj.name'].includes(k) || /^mk\..+\.name$/.test(k)) { renderTree(); renderTabs(); syncBar(); } } };
+$('#right').oninput = e => { const k = e.target.dataset.k; if (k && e.target.tagName !== 'SELECT') { setField(k, e.target.value, e.target); syncAssets(); if (['el.name', 'grp.name', 'lvl.name', 'prj.name'].includes(k) || /^mk\..+\.name$/.test(k)) { renderTree(); renderTabs(); syncBar(); } } };
 $('#right').onchange = e => {
   const i = e.target, k = i.dataset.k; if (i.dataset.ak) return typedAsset(i); if (!k) return; if (k === 'multi.level') return toLevel(i.value); if (i.tagName === 'SELECT') setField(k, i.value, i);
   if (/^(el|lvl|prj)\.name$/.test(k) && !i.value.trim()) { setField(k, k === 'prj.name' ? 'Mappa senza nome' : k === 'lvl.name' ? 'Livello' : typeName(selEls()[0]), i); }
@@ -592,6 +608,7 @@ $('#right').onclick = e => {
   if (d.add) { el.ann[d.add].push(d.add === 'fields' ? { name: '', note: '' } : { name: '', qty: 1, note: '' }); changed(); return $(`#right [data-k="ann.${d.add}.${el.ann[d.add].length - 1}.name"]`)?.focus(); }
   if (d.del) { const [k, i] = d.del.split('.'); el.ann[k].splice(+i, 1); return done(); }
   if (d.pin) { const [kind, k, i] = d.pin.split('.'), r = el.ann[k][+i], c = el.type === 'room' ? roomCenter(el) : el.pts.some(q => q[2] > 0) ? corridorLine(el)[corridorLine(el).length >> 1] : [(el.pts[0][0] + el.pts[1][0]) / 2, (el.pts[0][1] + el.pts[1][1]) / 2], n = markersIn(P(), el).length, id = uid(); let q = [c[0] + (n % 4 - 1.5) * 1.2, c[1] + 1.5 + Math.floor(n / 4) * 1.2]; if (spaceAt(P(), el.level, q) !== el) q = c; P().els.push({ id, type: 'marker', kind, level: el.level, name: r.name || MARKERS[kind].label, color: null, rot: 0, x: q[0], y: q[1], ann: { ...newAnn(), desc: r.note || '', ...(r.asset && { asset: r.asset }) } }); done(); return toast(`“${r.name || MARKERS[kind].label}” aggiunto alla mappa: trascinalo dove serve.`); }
+  if (d.act === 'similar') return menuAt(b, similarItems(el)); if (d.act === 'enemies') return select(enemiesIn(el).map(x => x.id));
   ({ del: removeSel, dup: duplicate, verts: () => { if (S.mode === 'iso') setMode('plan'); editVerts(el); }, other: () => { const o = el.a.level === lvl().id ? el.b : el.a; activate(o.level); select([el.id]); } })[d.act]?.();
 };
 /* ---------- Asset: tag nei testi e libreria ---------- */
@@ -610,18 +627,19 @@ function acOpen(el) {
   if (q && !acKnown(q)) ac.items.push({ create: q }); acDraw();
 }
 /* Campo Asset di un nemico: elenca la libreria e filtra mentre si scrive. Senza testo nuovo nessuna voce è preselezionata. */
-const akOwner = el => { const e = byId(el.dataset.of); return e && el.dataset.ak.split('.').reduce((o, k) => o?.[k], e); };
+const akOwners = el => el.dataset.of.split(' ').map(byId).map(e => e && el.dataset.ak.split('.').reduce((o, k) => o?.[k], e)).filter(Boolean);
+const akCurrent = O => O.every(o => (o.asset || '') === (O[0].asset || '')) ? assignedAsset(P(), O[0]) : '';
 function acAssign(el) {
-  const o = akOwner(el); if (!o) return acClose(); const cur = assignedAsset(P(), o), q = el.value.trim() === cur ? '' : el.value.trim().replace(/^@/, '');
-  ac.el = el; ac.i = q ? 0 : -1; ac.items = acFind(q, 60); if (!q && cur) ac.items.unshift({ none: true }); if (q && !acKnown(q)) ac.items.push({ create: q }); acDraw();
+  const O = akOwners(el); if (!O.length) return acClose(); const cur = akCurrent(O), q = el.value.trim() === cur ? '' : el.value.trim().replace(/^@/, '');
+  ac.el = el; ac.i = q ? 0 : -1; ac.items = acFind(q, 60); if (!q && O.some(o => o.asset)) ac.items.unshift({ none: true }); if (q && !acKnown(q)) ac.items.push({ create: q }); acDraw();
 }
 function setAsset(el, a) {
-  const o = akOwner(el); if (!o) return; if (a) o.asset = '@' + a.tag; else delete o.asset; el.value = el.title = a ? a.name : ''; commit(); renderTree(); syncAssets();
+  const O = akOwners(el); if (!O.length) return; for (const o of O) if (a) o.asset = '@' + a.tag; else delete o.asset; el.value = el.title = a ? a.name : ''; el.placeholder = 'Asset del nemico'; commit(); renderTree(); syncAssets();
 }
 /* Testo confermato senza scegliere dall'elenco: vale solo se indica un asset della libreria. */
 function typedAsset(el) {
-  const o = akOwner(el), q = el.value.trim(); if (!o || q === assignedAsset(P(), o)) return; const a = q && acKnown(q); if (a || !q) return setAsset(el, a);
-  el.value = assignedAsset(P(), o); toast(`“${q}” non è nella libreria: scegli un asset dall’elenco.`);
+  const O = akOwners(el), q = el.value.trim(); if (!O.length || q === akCurrent(O)) return; const a = q && acKnown(q); if (a || !q) return setAsset(el, a);
+  el.value = akCurrent(O); toast(`“${q}” non è nella libreria: scegli un asset dall’elenco.`);
 }
 function acDraw() {
   acBox.innerHTML = ac.items.map((a, i) => `<div role="option" class="${i === ac.i ? 'on' : ''}" aria-selected="${i === ac.i}" data-i="${i}">${a.none ? '<b>Nessun asset</b>' : a.create ? `<b>${icon('plus', 12)} Nuovo asset</b><span>${esc(a.create)}</span>` : `<b>@${esc(a.tag)}</b><span>${esc(a.name)}</span>`}</div>`).join('') || `<p>Scrivi il nome completo di un asset per aggiungerlo${ac.el.dataset.ak ? ', oppure importalo da Unreal in Asset di gioco' : ''}.</p>`;

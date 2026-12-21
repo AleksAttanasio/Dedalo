@@ -114,6 +114,12 @@ Dopo ogni azione di gruppo puoi scegliere **Annulla**.
 
 Ogni nemico può avere un asset: nel pannello della stanza usa il campo **Asset del nemico** sotto la voce, per un punto Nemico o Boss il campo **Asset**. L'elenco mostra la libreria e si filtra mentre scrivi. Il segnaposto porta con sé l'asset quando colloca il nemico sulla mappa.
 
+### Modificare più nemici insieme
+
+Seleziona i nemici sulla mappa o nell'elenco a sinistra con `Maiusc` e clic, oppure usa **Seleziona simili…** nel pannello di un nemico: prende quelli con lo stesso nome, della stessa stanza o di tutto il livello. Dal pannello di una stanza, **Seleziona i nemici** prende tutti quelli collocati al suo interno.
+
+Nel pannello a destra **Nome**, **Tipo**, **Asset** e dettagli valgono per tutti i nemici selezionati. Un campo con valori diversi resta vuoto e non cambia nulla finché non lo compili. Se la selezione contiene anche altri oggetti, questi campi modificano solo i nemici; senza nemici, valgono per i punti selezionati.
+
 ## Salvare ed esportare
 
 Le mappe si salvano da sole. **Salva file** ne crea una copia `.dedalo.json`, che riapri con **Apri file** o trascinandola nell'area di disegno.
