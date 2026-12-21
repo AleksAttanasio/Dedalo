@@ -11,7 +11,7 @@ L'editor è una pagina HTML con CSS e JavaScript, senza dipendenze né passaggi 
 | `js/app.js` | Stato, strumenti, pannelli, tastiera |
 | `macos/` | App Mac in Swift con WKWebView |
 | `windows/` | App Windows in C# con WebView2 |
-| `test/` | Prove dell'importazione da Unreal e delle aperture nei muri e del terreno, collaudo dell'app Windows e immagini della documentazione |
+| `test/` | Prove dell'importazione da Unreal, delle aperture nei muri, del terreno e dei corridoi, collaudo dell'app Windows e immagini della documentazione |
 
 I quattro file JavaScript condividono lo stesso spazio dei nomi e vanno caricati nell'ordine della tabella.
 
@@ -23,10 +23,10 @@ python3 -m http.server 4173
 
 Poi apri <http://localhost:4173>. Le mappe salvate nel browser sono separate da quelle delle app.
 
-Le prove su asset, aperture nei muri, annotazioni e terreno richiedono solo Node:
+Le prove su asset, aperture nei muri, annotazioni, terreno e corridoi richiedono solo Node:
 
 ```bash
-node test/asset.mjs && node test/aperture.mjs && node test/terreno.mjs
+node test/asset.mjs && node test/aperture.mjs && node test/terreno.mjs && node test/corridoi.mjs
 ```
 
 ## Compilare

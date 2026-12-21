@@ -33,9 +33,16 @@ Di una finestra o di un buco puoi regolare a destra larghezza, distanza da terra
 
 Per cambiare la forma di una stanza fai doppio clic su di essa: trascina i punti bianchi per spostarli e quelli viola per aggiungerne.
 
+Per lavorare su un corridoio selezionalo e fai clic su uno dei suoi vertici:
+
+- **Dirama da qui** inizia un nuovo corridoio da quel punto, con la stessa larghezza: un clic per ogni svolta, Invio per finire. Le pareti si aprono da sole e i due corridoi risultano collegati. Se sposti il corridoio o il vertice, la diramazione resta attaccata.
+- **Curva l'angolo** arrotonda la svolta. Trascina il punto viola sulla curva per cambiare il raggio; **Raddrizza l'angolo** la riporta com'era.
+
+A destra, **Angoli curvi** e **Raggio** agiscono su tutte le svolte del corridoio. Se lo spazio non basta, la curva si riduce da sola.
+
 Gli oggetti si agganciano alla griglia ogni mezza cella. Puoi cambiare passo, o disattivare l'aggancio, nella sezione **Disegno** a destra. Lì imposti anche a quanti metri corrisponde una cella.
 
-Spostando una stanza si spostano anche le porte e i punti al suo interno. Per evitarlo togli la spunta a **Le stanze trascinano contenuto e porte**.
+Spostando una stanza si spostano anche le porte e i punti al suo interno. Per evitarlo togli la spunta a **Le stanze trascinano contenuto e porte**, che vale anche per le diramazioni dei corridoi.
 
 ## Terreno, strade e altri dettagli
 
