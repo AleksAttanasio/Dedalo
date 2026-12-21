@@ -122,23 +122,76 @@ const tagify = s => String(s ?? '').normalize('NFC').toLowerCase().replace(/[^\p
 /* Tag proposto: senza percorso, estensione e prefissi tecnici (SM_, BP_, T_…). */
 const autoTag = name => tagify(name.split(/[\\/]/).pop().replace(/(.)\..*$/, '$1').replace(/^(SM|SK|SKM|BP|WBP|ABP|MI|M|T|NS|PF|P|S|A)_(?=.)/, '').replace(/_/g, '-')) || tagify(name) || 'asset';
 const findAsset = (p, tag) => p.assets.find(a => a.tag === tag.toLowerCase());
-function uniqueTag(p, base, self) { const used = new Set(p.assets.filter(a => a !== self).map(a => a.tag)); let t = tagify(base) || 'asset', n = 2; const b = t; while (used.has(t)) t = `${b}-${n++}`; return t; }
-/* Aggiunge un asset, oppure restituisce quello che ha già lo stesso nome completo. */
-function addAsset(p, name, tag) {
-  name = String(name).replace(/\s+/g, ' ').trim(); if (!name) return null; const old = p.assets.find(a => a.name === name); if (old) return old;
-  const a = { name, tag: uniqueTag(p, tag || autoTag(name)) }; p.assets.push(a); return a;
+function uniqueTag(p, base, self, used = new Set(p.assets.filter(a => a !== self).map(a => a.tag))) { let t = tagify(base) || 'asset', n = 2; const b = t; while (used.has(t)) t = `${b}-${n++}`; return t; }
+/* Aggiunge più asset [{ name, tag? }] in un solo passaggio; per ognuno restituisce quello nuovo o quello che ha già lo stesso nome completo. */
+function addAssets(p, list) {
+  const names = new Map(p.assets.map(a => [a.name, a])), used = new Set(p.assets.map(a => a.tag));
+  return list.map(({ name, tag }) => {
+    name = String(name).replace(/\s+/g, ' ').trim(); if (!name) return null; const old = names.get(name); if (old) return old;
+    const a = { name, tag: uniqueTag(p, tag || autoTag(name), null, used) }; p.assets.push(a); names.set(name, a); used.add(a.tag); return a;
+  });
 }
+const addAsset = (p, name, tag) => addAssets(p, [{ name, tag }])[0];
 const replaceTags = (s, f) => typeof s === 'string' ? s.replace(TAG_RE, (all, pre, tag) => { const r = f(tag.toLowerCase()); return r == null ? all : pre + r; }) : s;
 /* Applica f a tutti i testi di un oggetto o di un livello. */
 function mapTexts(o, f) {
   o.name = f(o.name); if ('desc' in o) o.desc = f(o.desc); const a = o.ann; if (!a) return;
-  for (const k of ['setting', 'desc', 'tags']) a[k] = f(a[k]);
-  for (const k of ['enemies', 'items', 'events', 'fields']) for (const r of a[k]) { r.name = f(r.name); r.note = f(r.note); }
+  for (const k of ['setting', 'desc', 'tags']) a[k] = f(a[k]); if (a.asset) a.asset = f(a.asset);
+  for (const k of ['enemies', 'items', 'events', 'fields']) for (const r of a[k]) { r.name = f(r.name); r.note = f(r.note); if (r.asset) r.asset = f(r.asset); }
 }
 function assetsIn(p, ...objs) {
   const out = new Set(); if (p.assets.length) for (const o of objs) mapTexts(clone(o), s => replaceTags(s, t => { const a = findAsset(p, t); if (a) out.add(a); return null; })); return [...out];
 }
+/* L'asset assegnato a un nemico è scritto come @tag nel campo asset: segue rinomine, copie ed esportazione come i tag nei testi. */
+const assignedAsset = (p, o) => replaceTags(o.asset || '', t => findAsset(p, t)?.name);
 const retag = (p, f) => { for (const o of [...p.levels, ...p.els]) mapTexts(o, s => replaceTags(s, f)); };
+
+/* ---------- Asset da Unreal Engine ----------
+   Ogni funzione restituisce percorsi come /Game/Nemici/BP_Scheletro (o il solo nome, se il percorso non è noto). Dei file .uasset si usa solo il nome. */
+/* Percorso su disco → percorso Unreal: la cartella Content è /Game, quella di un plugin prende il nome del plugin. */
+function uePath(file) {
+  const s = file.trim().split(/[\\/]+/).filter(Boolean), m = /^(.+)\.(uasset|umap)$/i.exec(s.at(-1) || ''); if (!m) return null;
+  const i = s.findIndex(x => x.toLowerCase() === 'content'), out = i < 0 ? s.slice(0, -1) : s.slice(0, i);
+  if (s.some(x => /^__External(Actors|Objects)__$/i.test(x)) || out.some(x => /^(Saved|Intermediate|DerivedDataCache)$/i.test(x))) return null;
+  if (i < 0) return [...out.filter(x => !/^([a-z]:|\.+)$/i.test(x)), m[1]].join('/');
+  const root = out.some(x => x.toLowerCase() === 'plugins') ? out.at(-1) : out.at(-1)?.toLowerCase() === 'engine' ? 'Engine' : 'Game'; return '/' + [root, ...s.slice(i + 1, -1), m[1]].join('/');
+}
+const ueDisk = s => [...s.matchAll(/[^\r\n"',;|\t]+\.(?:uasset|umap)(?![\p{L}\p{N}_])/giu)].map(m => uePath(m[0])).filter(Boolean);
+/* Riferimenti copiati dal Content Browser: certi se ripetono il nome (/Game/X/BP_A.BP_A), altrimenti possono essere anche cartelle. */
+function ueRefs(s) {
+  const sure = [], maybe = [];
+  for (const [, , path, dot] of s.matchAll(/(^|[^\p{L}\p{N}_:.\\/-])((?:\/[\p{L}\p{N}_+-]+){2,})(?:\.([\p{L}\p{N}_+-]+))?/gu)) {
+    const root = path.split('/')[1], name = path.split('/').at(-1); if (/^(Script|Temp|Memory)$/i.test(root)) continue;
+    if (dot && (dot === name || dot === name + '_C')) sure.push(path); else if (!dot && /^(Game|Engine)$/i.test(root)) maybe.push(path);
+  } return { sure, maybe };
+}
+function csvRows(s, sep) {
+  const rows = [[]]; let v = '', q = false; const cell = () => { rows.at(-1).push(v.trim()); v = ''; };
+  for (let i = 0; i < s.length; i++) { const c = s[i]; if (q) { if (c !== '"') v += c; else if (s[i + 1] === '"') { v += c; i++; } else q = false; } else if (c === '"') q = true; else if (c === sep) cell(); else if (c === '\n') { cell(); rows.push([]); } else if (c !== '\r') v += c; }
+  cell(); return rows.filter(r => r.some(Boolean));
+}
+const UE_NAME = /^(asset ?name|object ?name|asset|name|nome)$/i;
+/* Testo esportato o copiato da Unreal: elenco .txt, tabella .csv/.tsv, DataTable .json, attori copiati. */
+function parseUnreal(text, ext) {
+  text = text.replace(/^\uFEFF/, '');
+  if (ext === 'txt') return text.split(/\r?\n/).flatMap(l => { const d = ueDisk(l); if (d.length) return d; const r = ueRefs(l); return r.sure.length ? r.sure : r.maybe.length ? r.maybe : l.trim() ? [l.trim()] : []; });
+  const r = ueRefs(text), sure = [...ueDisk(text), ...r.sure]; if (sure.length) return sure;
+  if (ext === 'csv' || ext === 'tsv') {
+    const head = text.split('\n', 1)[0], sep = ext === 'tsv' || head.includes('\t') ? '\t' : head.split(';').length > head.split(',').length ? ';' : ',', rows = csvRows(text, sep), i = rows.length ? rows[0].findIndex(c => UE_NAME.test(c)) : -1;
+    return i >= 0 ? rows.slice(1).map(x => x[i]).filter(Boolean) : r.maybe.length ? r.maybe : rows.map(x => x[0]).filter(Boolean);
+  }
+  if (ext === 'json') {
+    const out = [], walk = v => { if (Array.isArray(v)) v.forEach(x => typeof x === 'string' ? out.push(x) : walk(x)); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (typeof x === 'string') { if (UE_NAME.test(k)) out.push(x); } else walk(x); };
+    const d = JSON.parse(text); walk(d?.format === 'dedalo' ? d.assets : d); return r.maybe.length ? r.maybe : out.map(s => s.trim()).filter(Boolean);
+  }
+  return r.maybe;
+}
+/* Nomi da mettere in libreria: il nome breve, o il percorso intero quando due asset in cartelle diverse si chiamano allo stesso modo. */
+function ueAssets(paths) {
+  const by = new Map(); for (const p of new Set(paths)) { const n = p.startsWith('/') || /^[^\s]+\/[^\s]+$/.test(p) ? p.split('/').at(-1) : p; by.set(n, [...by.get(n) || [], p]); }
+  return [...by].flatMap(([n, ps]) => ps.length > 1 ? ps.map(p => ({ name: p, path: p, short: n })) : [{ name: n, path: ps[0], short: n }]).sort((a, b) => a.short.localeCompare(b.short, 'it', { numeric: true }) || a.path.localeCompare(b.path));
+}
+const uePrefix = a => /^([A-Z]{1,4})_./.exec(a.short)?.[1] || '';
 
 /* Accetta un file esterno: controlla la struttura e completa i campi mancanti. */
 function sanitizeProject(d) {
@@ -150,7 +203,7 @@ function sanitizeProject(d) {
   const p = { ...base, id: String(d.id || base.id).replace(/[^\w-]/g, ''), settings: S };
   p.levels = d.levels.map(l => { const n = { ...newLevel('Livello'), ...l }; n.id = String(n.id); n.name = String(n.name); n.opacity = clamp(fin(n.opacity, 1), .1, 1); n.height = clamp(fin(n.height, 3), .5, 100); return n; });
   /* Le mappe create prima degli asset non hanno la libreria: parte vuota e i loro testi restano intatti. */
-  for (const a of Array.isArray(d.assets) ? d.assets : []) if (a && typeof a.name === 'string') addAsset(p, a.name, a.tag);
+  addAssets(p, (Array.isArray(d.assets) ? d.assets : []).filter(a => a && typeof a.name === 'string'));
   for (const l of p.levels) delete l.assets;
   const ids = new Set(p.levels.map(l => l.id)), seen = new Set();
   const pt = q => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]);
@@ -167,6 +220,7 @@ function sanitizeProject(d) {
     let id = String(e.id || uid()).replace(/[^\w-]/g, ''); if (!id || seen.has(id)) id = uid(); seen.add(id);
     const ann = { ...newAnn(), ...e.ann };
     for (const k of ['enemies', 'items', 'events', 'fields']) if (!Array.isArray(ann[k])) ann[k] = [];
+    for (const o of [ann, ...ann.enemies]) if (o && 'asset' in o && (typeof o.asset !== 'string' || !o.asset)) delete o.asset;
     if (!Number.isFinite(e.seq)) delete e.seq; delete e.assets;
     return { rot: 0, color: null, ...e, id, name: String(e.name || TYPES[e.type]), ann };
   });

@@ -66,7 +66,9 @@ function assetTable(p, lids) {
   for (const e of p.els) if (lids.some(l => onLevel(e, l))) for (const a of assetsIn(p, e)) use.get(a).push((C[e.id] ? C[e.id] + ' ' : '') + e.name);
   return `## Asset\n\n| Nome completo | Tag | Usato in |\n| --- | --- | --- |\n${p.assets.map(a => `| ${cell(assetMd(a))} | @${a.tag} | ${cell(expandAssets(p, use.get(a).join(', '))) || '—'} |`).join('\n')}\n\n`;
 }
-const listMd = (t, a) => { const r = a.filter(x => x.name?.trim()); return r.length ? `**${t}**\n\n${r.map(x => `- ${x.qty > 1 ? x.qty + '× ' : ''}${x.name}${x.note ? ` — ${x.note}` : ''}`).join('\n')}\n\n` : ''; };
+/* Il @tag diventa il nome completo con expandAssets, come nei testi. */
+const assetNote = o => o.asset ? ` (${o.asset})` : '';
+const listMd = (t, a) => { const r = a.filter(x => x.name?.trim()); return r.length ? `**${t}**\n\n${r.map(x => `- ${x.qty > 1 ? x.qty + '× ' : ''}${x.name}${assetNote(x)}${x.note ? ` — ${x.note}` : ''}`).join('\n')}\n\n` : ''; };
 function elementMd(p, e, h = '###') {
   const a = e.ann, k = p.settings.metres, C = codes(p), code = C[e.id]; let s = `${h} ${code ? code + ' — ' : ''}${e.name}\n\n`;
   const facts = [['Tipo', e.type === 'room' ? `Stanza ${(SHAPES[e.shape]?.label || 'disegnata a mano').toLowerCase()}` : e.type === 'stair' ? STAIRS[e.kind].label : TYPES[e.type]]];
@@ -80,7 +82,7 @@ function elementMd(p, e, h = '###') {
   s += facts.map(([n, v]) => `- **${n}:** ${v}`).join('\n') + '\n\n';
   if (a.desc) s += a.desc.trim() + '\n\n';
   s += listMd('Nemici', a.enemies) + listMd('Oggetti', a.items) + listMd('Eventi e interazioni', a.events);
-  if (e.type === 'room' || e.type === 'corridor') { const m = markersIn(p, e); if (m.length) s += `**Punti sulla mappa**\n\n${m.map(x => `- ${MARKERS[x.kind].label}: ${x.name}${x.ann.desc ? ` — ${x.ann.desc.replace(/\n+/g, ' ')}` : ''}`).join('\n')}\n\n`; }
+  if (e.type === 'room' || e.type === 'corridor') { const m = markersIn(p, e); if (m.length) s += `**Punti sulla mappa**\n\n${m.map(x => `- ${MARKERS[x.kind].label}: ${x.name}${assetNote(x.ann)}${x.ann.desc ? ` — ${x.ann.desc.replace(/\n+/g, ' ')}` : ''}`).join('\n')}\n\n`; }
   const used = assetsIn(p, e, ...(e.type === 'room' || e.type === 'corridor' ? markersIn(p, e) : [])); s = expandAssets(p, s);
   if (used.length) s += `**Asset**\n\n${used.map(x => `- ${assetMd(x)}`).join('\n')}\n\n`;
   return s;
@@ -95,7 +97,7 @@ function buildMarkdown(p, lids, img) {
     if (!sp.length) s += '_Nessuna stanza su questo livello._\n\n';
     for (const e of sp) s += elementMd(p, e);
     const st = p.els.filter(e => e.type === 'stair' && onLevel(e, l.id)); if (st.length) { s += '### Scale e passaggi verticali\n\n'; for (const e of st) s += elementMd(p, e, '####'); }
-    const rest = E.filter(e => e.type === 'marker' && !spaceAt(p, l.id, [e.x, e.y])); if (rest.length) s += X(`### Punti fuori dalle stanze\n\n${rest.map(x => `- ${MARKERS[x.kind].label}: ${x.name}${x.ann.desc ? ` — ${x.ann.desc.replace(/\n+/g, ' ')}` : ''}`).join('\n')}\n\n`);
+    const rest = E.filter(e => e.type === 'marker' && !spaceAt(p, l.id, [e.x, e.y])); if (rest.length) s += X(`### Punti fuori dalle stanze\n\n${rest.map(x => `- ${MARKERS[x.kind].label}: ${x.name}${assetNote(x.ann)}${x.ann.desc ? ` — ${x.ann.desc.replace(/\n+/g, ' ')}` : ''}`).join('\n')}\n\n`);
     const other = E.filter(e => ['door', 'wall'].includes(e.type) && e.ann.desc); if (other.length) s += X(`### Porte e muri annotati\n\n${other.map(x => `- ${x.name}: ${x.ann.desc.replace(/\n+/g, ' ')}`).join('\n')}\n\n`);
   }
   s += assetTable(p, lids); return s.trimEnd() + '\n';

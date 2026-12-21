@@ -142,6 +142,9 @@ input[type=range]{accent-color:var(--accent);width:100%;min-width:0}
 .links .full{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35}
 .aadd{display:flex;align-items:center;gap:10px;margin:8px 0 14px}
 #aList{margin-top:8px;width:min(640px,84vw);max-height:42vh;overflow:auto}
+.uef{display:flex;gap:8px;width:min(640px,84vw);margin:8px 0}.uef select{width:auto;flex:none}
+#ueList{width:min(640px,84vw);max-height:42vh;overflow:auto}
+#ueList .chk input{flex:none}#ueList .nm{overflow-wrap:anywhere}#ueList .cd{color:var(--ink2);margin-left:auto;padding-right:8px;text-align:right;overflow-wrap:anywhere}
 .arow{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) 48px 24px;gap:6px;align-items:center;padding:2px}
 
 dialog{background:#222225;color:var(--ink);border:0;border-radius:14px;padding:0;max-width:min(980px,94vw);max-height:90vh;box-shadow:0 30px 90px rgba(0,0,0,.6);overflow:auto}
