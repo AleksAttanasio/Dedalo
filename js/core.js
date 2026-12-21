@@ -1,0 +1,364 @@
+'use strict';
+/* Modello dati, geometria e catalogo. Unità di mondo: 1 = una cella della griglia. */
+
+const uid = () => Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 8);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const clone = o => JSON.parse(JSON.stringify(o));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const round = (v, d = 2) => { const k = 10 ** d; return Math.round(v * k) / k || 0; };
+const num = v => String(round(v)).replace('.', ',');
+/* Le scorciatoie sono scritte con i simboli del Mac: altrove diventano Ctrl, Alt, Maiusc e Canc. */
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform), KEYNAMES = { '⌘': 'Ctrl', '⌥': 'Alt', '⇧': 'Maiusc' };
+const keys = s => MAC ? s : s.replace('⇧⌘', '⌘⇧').replace(/[⌘⌥⇧](?! )/g, k => KEYNAMES[k] + '+').replace(/[⌘⌥⇧]/g, k => KEYNAMES[k]).replace('⌫', 'Canc');
+
+/* ---------- Icone (griglia 24, solo tratto) ---------- */
+const ICONS = {
+  cursor: 'M5 4l6.5 16 2.3-6.7L20.5 11z',
+  hand: 'M8 13V6.5a1.5 1.5 0 0 1 3 0V11m0-6a1.5 1.5 0 0 1 3 0v6m0-4.5a1.5 1.5 0 0 1 3 0V12m0-2a1.5 1.5 0 0 1 3 0v5a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.7-2.3L4.4 14.4a1.5 1.5 0 0 1 2.3-1.9L8 14',
+  room: 'M7.5 6h9M18 7.5v9M16.5 18h-9M6 16.5v-9M4.5 4.5h3v3h-3zM16.5 4.5h3v3h-3zM16.5 16.5h3v3h-3zM4.5 16.5h3v3h-3z',
+  pen: 'M12 19l7-7 3 3-7 7zM18 13l-1.5-7.5L2 2l3.5 14.5L13 18zM2 2l7.6 7.6M11 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  free: 'M3 17c2-8 6-12 8-10s-4 9-1 10 5-8 8-8 0 6 3 7',
+  corridor: 'M3 8h13v13M3 14h7v7',
+  wall: 'M3 5h18v14H3zM3 12h18M9 5v7M15 12v7',
+  door: 'M5 20V4a15 15 0 0 1 15 16M2 20h3M20 20h2',
+  stairs: 'M3 20h5v-4h4v-4h4V8h5',
+  pin: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  text: 'M5 7V5h14v2M12 5v14M9 19h6',
+  skull: 'M12 3a8 8 0 0 0-8 8c0 3 1.5 4.8 3.5 6v3h9v-3c2-1.2 3.5-3 3.5-6a8 8 0 0 0-8-8zM9 13a1.6 1.6 0 1 0 0-3.2A1.6 1.6 0 0 0 9 13zM15 13a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2zM12 17v3',
+  crown: 'M4 19h16M5 15.5L3.5 7l4.8 3.5L12 5l3.7 5.5L20.5 7 19 15.5z',
+  chest: 'M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v9H4zM4 12h16M12 11v3.5',
+  flag: 'M6 21V4h12l-3 4 3 4H6',
+  star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z',
+  tap: 'M10 10l10 4-4.5 1.8L13.5 20.5zM9 3v3M4.5 4.5l2 2M3 9h3M13.5 4.5l-2 2',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  trap: 'M12 4l9 16H3zM12 10v4.5M12 17v.3',
+  key: 'M8 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM11 12l8-8M16 7l3 3',
+  play: 'M7 4l12 8-12 8z',
+  exit: 'M14 4h5v16h-5M4 12h11M11 8l4 4-4 4',
+  eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  eyeOff: 'M4 4l16 16M9.5 5.9A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.7M6.3 7.6A16 16 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4-.9M10 10a3 3 0 0 0 4 4',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  unlock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2',
+  plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', x: 'M6 6l12 12M18 6L6 18', check: 'M5 12.5l4.5 4.5L19 7.5',
+  right: 'M9 6l6 6-6 6', down: 'M6 9l6 6 6-6', up: 'M6 15l6-6 6 6',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.5 4.5',
+  layers: 'M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 16.5l9 5 9-5',
+  plan: 'M4 4h16v16H4zM4 11h7V4M11 11v3M11 20v-2',
+  undo: 'M4 9h10a6 6 0 0 1 0 12h-4M8 5L4 9l4 4', redo: 'M20 9H10a6 6 0 0 0 0 12h4M16 5l4 4-4 4',
+  magnet: 'M5 4h4v8a3 3 0 0 0 6 0V4h4v8a7 7 0 0 1-14 0zM5 8h4M15 8h4',
+  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+  download: 'M12 4v11M7 11l5 5 5-5M4 20h16', upload: 'M12 16V5M7 9l5-5 5 5M4 20h16',
+  file: 'M6 3h8l5 5v13H6zM14 3v5h5', trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1', help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5v.3',
+  sideL: 'M4 5h16v14H4zM9 5v14', sideR: 'M4 5h16v14H4zM15 5v14',
+  nodes: 'M5 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM19 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM7 5.2l10 1.5M18 9l-5 8.2M6 7l5 10',
+  repeat: 'M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3',
+  fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1',
+  flip: 'M12 3v18M9 7L3 17h6zM15 7l6 10h-6z',
+  cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9'
+};
+const icon = (n, s = 16) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+
+/* ---------- Catalogo ---------- */
+const regular = (n, off = 0) => Array.from({ length: n }, (_, i) => {
+  const a = off + i / n * Math.PI * 2; return [.5 + Math.cos(a) / 2, .5 + Math.sin(a) / 2];
+});
+const SHAPES = {
+  square: { label: 'Quadrata', ratio: 1, pts: [[0, 0], [1, 0], [1, 1], [0, 1]] },
+  rect: { label: 'Rettangolare', pts: [[0, 0], [1, 0], [1, 1], [0, 1]], def: [8, 5] },
+  circle: { label: 'Tonda', ratio: 1, round: 1, pts: regular(56) },
+  ellipse: { label: 'Ovale', round: 1, pts: regular(56), def: [9, 6] },
+  semi: { label: 'Abside', pts: [[0, 1], ...Array.from({ length: 25 }, (_, i) => { const a = Math.PI + i / 24 * Math.PI; return [.5 + Math.cos(a) / 2, .6 + Math.sin(a) * .6]; }), [1, 1]] },
+  tri: { label: 'Triangolare', pts: [[.5, 0], [1, 1], [0, 1]] },
+  hex: { label: 'Esagonale', pts: [[.25, 0], [.75, 0], [1, .5], [.75, 1], [.25, 1], [0, .5]] },
+  oct: { label: 'Ottagonale', pts: [[.3, 0], [.7, 0], [1, .3], [1, .7], [.7, 1], [.3, 1], [0, .7], [0, .3]] },
+  L: { label: 'A L', pts: [[0, 0], [.5, 0], [.5, .5], [1, .5], [1, 1], [0, 1]], def: [8, 8] },
+  T: { label: 'A T', pts: [[0, 0], [1, 0], [1, .5], [.75, .5], [.75, 1], [.25, 1], [.25, .5], [0, .5]], def: [8, 6] },
+  cross: { label: 'A croce', pts: [[.3, 0], [.7, 0], [.7, .3], [1, .3], [1, .7], [.7, .7], [.7, 1], [.3, 1], [.3, .7], [0, .7], [0, .3], [.3, .3]], def: [10, 10] }
+};
+const MARKERS = {
+  enemy: { label: 'Nemico', plural: 'Nemici', color: '#f2555a', icon: 'skull' },
+  boss: { label: 'Boss', plural: 'Boss', color: '#e879c9', icon: 'crown' },
+  item: { label: 'Oggetto', plural: 'Oggetti', color: '#f5c542', icon: 'chest' },
+  key: { label: 'Chiave', plural: 'Chiavi', color: '#f59e42', icon: 'key' },
+  checkpoint: { label: 'Checkpoint', plural: 'Checkpoint', color: '#3ecf7a', icon: 'flag' },
+  poi: { label: 'Punto saliente', plural: 'Punti salienti', color: '#5aa2ff', icon: 'star' },
+  interact: { label: 'Interazione', plural: 'Interazioni', color: '#38cfd6', icon: 'tap' },
+  npc: { label: 'PNG', plural: 'PNG', color: '#b9a2ff', icon: 'user' },
+  trap: { label: 'Trappola', plural: 'Trappole', color: '#ff8a5c', icon: 'trap' },
+  start: { label: 'Inizio', plural: 'Inizio', color: '#e9e9ee', icon: 'play' },
+  exit: { label: 'Uscita', plural: 'Uscite', color: '#a3d65c', icon: 'exit' }
+};
+const DOORS = { door: 'Porta', double: 'Porta doppia', locked: 'Porta chiusa a chiave', secret: 'Passaggio segreto', gate: 'Grata', open: 'Varco aperto', window: 'Finestra' };
+const STAIRS = {
+  stairs: { label: 'Scala', run: true }, ramp: { label: 'Rampa', run: true }, spiral: { label: 'Scala a chiocciola' },
+  ladder: { label: 'Scala a pioli' }, lift: { label: 'Ascensore' }, hatch: { label: 'Botola' }
+};
+const TYPES = { room: 'Stanza', corridor: 'Corridoio', wall: 'Muro', door: 'Porta', stair: 'Scala', marker: 'Punto', text: 'Testo' };
+const SETTINGS_LIST = ['Atrio', 'Armeria', 'Biblioteca', 'Caverna', 'Cripta', 'Cucina', 'Dormitorio', 'Esterno', 'Foresta', 'Giardino', 'Hangar', 'Laboratorio', 'Magazzino', 'Mensa', 'Miniera', 'Prigione', 'Rovine', 'Sala del trono', 'Santuario', 'Sala macchine', 'Ufficio'];
+const SWATCHES = ['#55565e', '#6b5f55', '#7a4a45', '#76623a', '#4e6a4a', '#3f6a6a', '#456087', '#5b5089', '#7a4c74'];
+
+const newAnn = () => ({ setting: '', desc: '', enemies: [], items: [], events: [], tags: '', fields: [] });
+const newLevel = name => ({ id: uid(), name, visible: true, locked: false, opacity: 1, height: 3, desc: '' });
+const newProject = name => ({
+  format: 'dedalo', version: 1, id: uid(), name, levels: [newLevel('Piano terra')], els: [], assets: [],
+  settings: { theme: 'dark', wall: .25, metres: 1, ghost: .35, grid: true, names: true, markers: true, carry: true }
+});
+
+/* ---------- Asset di gioco ----------
+   La mappa ha una libreria { name: nome completo, tag }. Nei testi si scrive @tag; l'esportazione lo sostituisce con il nome completo. */
+const TAG_RE = /(^|[^\p{L}\p{N}_@])@([\p{L}\p{N}]+(?:[_-]+[\p{L}\p{N}]+)*)/gu;
+const tagify = s => String(s ?? '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '-').slice(0, 40).replace(/^[_-]+|[_-]+$/g, '');
+/* Tag proposto: senza percorso, estensione e prefissi tecnici (SM_, BP_, T_…). */
+const autoTag = name => tagify(name.split(/[\\/]/).pop().replace(/(.)\..*$/, '$1').replace(/^(SM|SK|SKM|BP|WBP|ABP|MI|M|T|NS|PF|P|S|A)_(?=.)/, '').replace(/_/g, '-')) || tagify(name) || 'asset';
+const findAsset = (p, tag) => p.assets.find(a => a.tag === tag.toLowerCase());
+function uniqueTag(p, base, self) { const used = new Set(p.assets.filter(a => a !== self).map(a => a.tag)); let t = tagify(base) || 'asset', n = 2; const b = t; while (used.has(t)) t = `${b}-${n++}`; return t; }
+/* Aggiunge un asset, oppure restituisce quello che ha già lo stesso nome completo. */
+function addAsset(p, name, tag) {
+  name = String(name).replace(/\s+/g, ' ').trim(); if (!name) return null; const old = p.assets.find(a => a.name === name); if (old) return old;
+  const a = { name, tag: uniqueTag(p, tag || autoTag(name)) }; p.assets.push(a); return a;
+}
+const replaceTags = (s, f) => typeof s === 'string' ? s.replace(TAG_RE, (all, pre, tag) => { const r = f(tag.toLowerCase()); return r == null ? all : pre + r; }) : s;
+/* Applica f a tutti i testi di un oggetto o di un livello. */
+function mapTexts(o, f) {
+  o.name = f(o.name); if ('desc' in o) o.desc = f(o.desc); const a = o.ann; if (!a) return;
+  for (const k of ['setting', 'desc', 'tags']) a[k] = f(a[k]);
+  for (const k of ['enemies', 'items', 'events', 'fields']) for (const r of a[k]) { r.name = f(r.name); r.note = f(r.note); }
+}
+function assetsIn(p, ...objs) {
+  const out = new Set(); if (p.assets.length) for (const o of objs) mapTexts(clone(o), s => replaceTags(s, t => { const a = findAsset(p, t); if (a) out.add(a); return null; })); return [...out];
+}
+const retag = (p, f) => { for (const o of [...p.levels, ...p.els]) mapTexts(o, s => replaceTags(s, f)); };
+
+/* Accetta un file esterno: controlla la struttura e completa i campi mancanti. */
+function sanitizeProject(d) {
+  if (!d || d.format !== 'dedalo' || !Array.isArray(d.levels) || !d.levels.length || !Array.isArray(d.els)) throw new Error('Il file non è una mappa di Dedalo.');
+  const base = newProject(String(d.name || 'Mappa importata'));
+  const S = { ...base.settings, ...d.settings }, fin = (v, f) => Number.isFinite(+v) && v !== null && v !== '' ? +v : f;
+  if (!THEMES[S.theme]) S.theme = 'dark';
+  S.wall = clamp(fin(S.wall, .25), .05, 1); S.metres = clamp(fin(S.metres, 1), .01, 1000); S.ghost = clamp(fin(S.ghost, .35), 0, 1);
+  const p = { ...base, id: String(d.id || base.id).replace(/[^\w-]/g, ''), settings: S };
+  p.levels = d.levels.map(l => { const n = { ...newLevel('Livello'), ...l }; n.id = String(n.id); n.name = String(n.name); n.opacity = clamp(fin(n.opacity, 1), .1, 1); n.height = clamp(fin(n.height, 3), .5, 100); return n; });
+  /* Le mappe create prima degli asset non hanno la libreria: parte vuota e i loro testi restano intatti. */
+  for (const a of Array.isArray(d.assets) ? d.assets : []) if (a && typeof a.name === 'string') addAsset(p, a.name, a.tag);
+  for (const l of p.levels) delete l.assets;
+  const ids = new Set(p.levels.map(l => l.id)), seen = new Set();
+  const pt = q => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]);
+  p.els = d.els.filter(e => {
+    if (!e || !TYPES[e.type] || !ids.has(String(e.level))) return false;
+    if (e.color && !/^#[0-9a-f]{6}$/i.test(e.color)) e.color = null;
+    if (e.type === 'room') return [e.x, e.y, e.w, e.h].every(Number.isFinite) && e.w > 0 && e.h > 0 && (SHAPES[e.shape] || (Array.isArray(e.pts) && e.pts.length > 2 && e.pts.every(pt)));
+    if (e.type === 'corridor' || e.type === 'wall') return Array.isArray(e.pts) && e.pts.length > 1 && e.pts.every(pt) && e.w > 0;
+    if (e.type === 'stair') return STAIRS[e.kind] && e.w > 0 && [e.a, e.b].every(k => k && ids.has(k.level) && Number.isFinite(k.x) && Number.isFinite(k.y));
+    if (e.type === 'door' && !DOORS[e.kind]) return false;
+    if (e.type === 'marker' && !MARKERS[e.kind]) return false;
+    return Number.isFinite(e.x) && Number.isFinite(e.y);
+  }).map(e => {
+    let id = String(e.id || uid()).replace(/[^\w-]/g, ''); if (!id || seen.has(id)) id = uid(); seen.add(id);
+    const ann = { ...newAnn(), ...e.ann };
+    for (const k of ['enemies', 'items', 'events', 'fields']) if (!Array.isArray(ann[k])) ann[k] = [];
+    if (!Number.isFinite(e.seq)) delete e.seq; delete e.assets;
+    return { rot: 0, color: null, ...e, id, name: String(e.name || TYPES[e.type]), ann };
+  });
+  return p;
+}
+
+/* ---------- Geometria ---------- */
+const rotate = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+function nearestOnSeg(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+  const t = L ? clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L, 0, 1) : 0;
+  const q = [a[0] + dx * t, a[1] + dy * t]; return { q, d: dist(p, q), t };
+}
+const lineDist = (p, pts, closed) => {
+  let m = Infinity;
+  for (let i = 0; i < pts.length - (closed ? 0 : 1); i++) m = Math.min(m, nearestOnSeg(p, pts[i], pts[(i + 1) % pts.length]).d);
+  return m;
+};
+function inPoly(p, poly) {
+  let r = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if (yi > p[1] !== yj > p[1] && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) r = !r;
+  }
+  return r;
+}
+function boundsOf(pts) {
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (const [x, y] of pts) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); }
+  return { x: a, y: b, w: c - a, h: d - b };
+}
+function simplify(pts, eps) {
+  if (pts.length < 3) return pts;
+  let k = 0, m = 0;
+  for (let i = 1; i < pts.length - 1; i++) { const d = nearestOnSeg(pts[i], pts[0], pts.at(-1)).d; if (d > m) { m = d; k = i; } }
+  if (m <= eps) return [pts[0], pts.at(-1)];
+  return [...simplify(pts.slice(0, k + 1), eps).slice(0, -1), ...simplify(pts.slice(k), eps)];
+}
+function smoothClosed(P) {
+  const n = P.length, out = [];
+  for (let i = 0; i < n; i++) {
+    const a = P[(i + n - 1) % n], b = P[i], c = P[(i + 1) % n], d = P[(i + 2) % n];
+    for (let k = 0; k < 8; k++) {
+      const t = k / 8, t2 = t * t, t3 = t2 * t;
+      out.push([0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3)));
+    }
+  }
+  return out;
+}
+
+/* Valori derivati, svuotati a ogni modifica della mappa. */
+const geo = {
+  map: new Map(), rev: 0,
+  clear() { this.map.clear(); this.rev++; },
+  memo(k, f) { let v = this.map.get(k); if (v === undefined) this.map.set(k, v = f()); return v; }
+};
+const unitPts = el => el.pts && !SHAPES[el.shape] ? el.pts : SHAPES[el.shape].pts;
+function toWorld(el, pts) {
+  const cx = el.x + el.w / 2, cy = el.y + el.h / 2, a = (el.rot || 0) * Math.PI / 180;
+  return pts.map(([u, v]) => { const [x, y] = rotate((u - .5) * el.w, (v - .5) * el.h, a); return [cx + x, cy + y]; });
+}
+const roomVerts = el => toWorld(el, unitPts(el));
+const roomPoly = el => geo.memo('p' + el.id, () => { const v = roomVerts(el); return el.smooth ? smoothClosed(v) : v; });
+/* Punto interno più "largo": serve per piazzare il nome anche in stanze concave. */
+const roomCenter = el => geo.memo('c' + el.id, () => {
+  const P = roomPoly(el), b = boundsOf(P), mid = [b.x + b.w / 2, b.y + b.h / 2];
+  let best = mid, bd = inPoly(mid, P) ? lineDist(mid, P, true) * 1.35 : -1;
+  for (let i = 1; i < 14; i++) for (let j = 1; j < 14; j++) {
+    const q = [b.x + b.w * i / 14, b.y + b.h * j / 14];
+    if (inPoly(q, P)) { const d = lineDist(q, P, true); if (d > bd) { bd = d; best = q; } }
+  }
+  return best;
+});
+/* Converte i vertici di mondo in riquadro + punti normalizzati. */
+function setRoomVerts(el, V) {
+  const b = boundsOf(V); b.w = Math.max(b.w, .1); b.h = Math.max(b.h, .1);
+  Object.assign(el, { x: b.x, y: b.y, w: b.w, h: b.h, rot: 0, shape: 'free', pts: V.map(([x, y]) => [(x - b.x) / b.w, (y - b.y) / b.h]) });
+}
+const onLevel = (el, lid) => el.type === 'stair' ? el.a.level === lid || el.b.level === lid : el.level === lid;
+const levelEls = (p, lid) => geo.memo('l' + lid, () => p.els.filter(e => onLevel(e, lid) && !e.hidden));
+const levelIndex = (p, lid) => p.levels.findIndex(l => l.id === lid);
+
+function elPoints(el, lid) {
+  if (el.type === 'room') return roomPoly(el);
+  if (el.pts) return el.pts.flatMap(([x, y]) => [[x - el.w / 2, y - el.w / 2], [x + el.w / 2, y + el.w / 2]]);
+  if (el.type === 'stair') {
+    const r = el.w / 2, ends = STAIRS[el.kind].run || !lid ? [el.a, el.b] : [el.a.level === lid ? el.a : null, el.b.level === lid ? el.b : null].filter(Boolean);
+    return ends.flatMap(e => [[e.x - r, e.y - r], [e.x + r, e.y + r]]);
+  }
+  const r = el.type === 'door' ? el.w / 2 : .5; return [[el.x - r, el.y - r], [el.x + r, el.y + r]];
+}
+function levelBounds(p, lids) {
+  const pts = lids.flatMap(l => levelEls(p, l).flatMap(e => elPoints(e, l)));
+  return pts.length ? boundsOf(pts) : null;
+}
+/* Quadrilatero di una scala lineare. */
+function stairQuad(el) {
+  const dx = el.b.x - el.a.x, dy = el.b.y - el.a.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L * el.w / 2, ny = dx / L * el.w / 2;
+  return [[el.a.x + nx, el.a.y + ny], [el.b.x + nx, el.b.y + ny], [el.b.x - nx, el.b.y - ny], [el.a.x - nx, el.a.y - ny]];
+}
+const stairEnds = (el, lid) => [el.a, el.b].filter(e => e.level === lid);
+
+/* Muro più vicino, per agganciare le porte. */
+function nearestWall(p, lid, pt) {
+  let best = null;
+  const seg = (a, b) => { const n = nearestOnSeg(pt, a, b); if (!best || n.d < best.d - 1e-6) best = { ...n, rot: Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI }; };
+  for (const e of levelEls(p, lid)) {
+    if (e.type === 'room') { const P = roomPoly(e); P.forEach((a, i) => seg(a, P[(i + 1) % P.length])); }
+    else if (e.type === 'wall') for (let i = 1; i < e.pts.length; i++) seg(e.pts[i - 1], e.pts[i]);
+    else if (e.type === 'corridor') {
+      for (let i = 1; i < e.pts.length; i++) {
+        const [a, b] = [e.pts[i - 1], e.pts[i]], L = dist(a, b) || 1, nx = -(b[1] - a[1]) / L * e.w / 2, ny = (b[0] - a[0]) / L * e.w / 2;
+        seg([a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny]); seg([a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny]);
+      }
+      for (const [a, b] of [[e.pts[0], e.pts[1]], [e.pts.at(-1), e.pts.at(-2)]]) {
+        const L = dist(a, b) || 1, nx = -(b[1] - a[1]) / L * e.w / 2, ny = (b[0] - a[0]) / L * e.w / 2; seg([a[0] + nx, a[1] + ny], [a[0] - nx, a[1] - ny]);
+      }
+    }
+  }
+  return best;
+}
+const roomAt = (p, lid, pt) => levelEls(p, lid).findLast(e => e.type === 'room' && inPoly(pt, roomPoly(e)));
+const spaceAt = (p, lid, pt) => roomAt(p, lid, pt) || levelEls(p, lid).findLast(e => e.type === 'corridor' && lineDist(pt, e.pts) <= e.w / 2);
+const markersIn = (p, el) => levelEls(p, el.level).filter(m => m.type === 'marker' && spaceAt(p, el.level, [m.x, m.y]) === el);
+
+/* L'estremo del corridoio tocca una stanza o un altro corridoio? In caso contrario è un vicolo cieco. */
+function touches(p, el, pt, other) {
+  const t = p.settings.wall;
+  if (other.type === 'room') { const P = roomPoly(other); return inPoly(pt, P) || lineDist(pt, P, true) <= t; }
+  return other.type === 'corridor' && lineDist(pt, other.pts) <= other.w / 2 + t;
+}
+/* 0 = chiuso; altrimenti quanto prolungare il corridoio perché entrambi i lati raggiungano lo spazio collegato, anche in diagonale. */
+const corridorOpen = (p, el) => geo.memo('o' + el.id, () => [[el.pts[0], el.pts[1]], [el.pts.at(-1), el.pts.at(-2)]].map(([q, r]) => {
+  const o = levelEls(p, el.level).findLast(o => o !== el && touches(p, el, q, o)); if (!o) return 0;
+  const t = p.settings.wall, L = dist(q, r) || 1, ux = (q[0] - r[0]) / L, uy = (q[1] - r[1]) / L, h = el.w / 2;
+  const inside = d => [-h, h].every(s => { const c = [q[0] + ux * d - uy * s, q[1] + uy * d + ux * s]; return o.type === 'room' ? inPoly(c, roomPoly(o)) : lineDist(c, o.pts) <= o.w / 2; });
+  for (let d = 0; d <= el.w * 2; d += .1) if (inside(d)) return d + t; return t;
+}));
+
+/* Spazi collegati a una stanza o a un corridoio: [{el, via}] */
+function connections(p, el) {
+  const out = new Map(), add = (o, via) => { if (o && o !== el && !out.has(o.id)) out.set(o.id, { el: o, via }); };
+  const near = (s, pt) => s.type === 'room' ? inPoly(pt, roomPoly(s)) || lineDist(pt, roomPoly(s), true) < .3 : lineDist(pt, s.pts) < s.w / 2 + .3;
+  const L = levelEls(p, el.level), spaces = L.filter(e => e.type === 'room' || e.type === 'corridor');
+  for (const o of spaces) {
+    if (o === el) continue;
+    if (el.type === 'corridor' && [el.pts[0], el.pts.at(-1)].some(q => touches(p, el, q, o))) add(o, 'diretto');
+    if (o.type === 'corridor' && [o.pts[0], o.pts.at(-1)].some(q => touches(p, o, q, el))) add(o, 'diretto');
+  }
+  for (const d of L) if (d.type === 'door' && d.kind !== 'window' && near(el, [d.x, d.y])) for (const o of spaces) if (near(o, [d.x, d.y])) add(o, d.name);
+  for (const s of L) if (s.type === 'stair') for (const [e, f] of [[s.a, s.b], [s.b, s.a]])
+    if (e.level === el.level && spaceAt(p, e.level, [e.x, e.y]) === el) {
+      const o = spaceAt(p, f.level, [f.x, f.y]); if (o) add(o, s.name); else out.set(s.id, { el: s, via: 'scala' });
+    }
+  return [...out.values()];
+}
+/* Numero d'ordine di creazione: i codici non cambiano quando si riordina la profondità. */
+function ensureSeq(p) { let m = 0; for (const e of p.els) m = Math.max(m, e.seq || 0); for (const e of p.els) if (!e.seq) e.seq = ++m; }
+/* Codice per mappa e annotazioni: livello.numero */
+const codes = p => geo.memo('codes', () => {
+  const m = {}, S = [...p.els].sort((a, b) => (a.seq || 1e9) - (b.seq || 1e9));
+  p.levels.forEach((l, i) => { let n = 0; for (const t of ['room', 'corridor']) for (const e of S) if (e.level === l.id && e.type === t) m[e.id] = `${i + 1}.${String(++n).padStart(2, '0')}`; });
+  return m;
+});
+function nextName(p, base) {
+  let m = 0; const re = new RegExp('^' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' (\\d+)$');
+  for (const e of p.els) { const k = re.exec(e.name); if (k) m = Math.max(m, +k[1]); }
+  return `${base} ${m + 1}`;
+}
+const sizeLabel = (p, w, h) => { const k = p.settings.metres; return `${num(w * k)} × ${num(h * k)} m`; };
+
+/* ---------- Mappa di esempio ---------- */
+function demoProject() {
+  const p = newProject('Cripta di San Vito'), [g] = p.levels; g.name = 'Cappella';
+  const c1 = newLevel('Cripta'), c2 = newLevel('Caverne'); p.levels = [c2, c1, g];
+  const add = (type, level, name, o, ann) => { const e = { id: uid(), type, level: level.id, name, color: null, rot: 0, ...o, ann: { ...newAnn(), ...ann } }; p.els.push(e); return e; };
+  const row = (name, qty, note = '') => ({ name, qty, note });
+  add('room', g, 'Navata', { shape: 'rect', x: -5, y: -8, w: 10, h: 14, color: '#55565e' }, { setting: 'Santuario', desc: 'Panche rovesciate e vetrate infrante. La luce della luna indica l’altare.', enemies: [row('Accolito', 3, 'pattugliano in cerchio')], items: [row('Candela benedetta', 2)], tags: 'introduzione, stealth' });
+  add('room', g, 'Abside', { shape: 'semi', x: -4, y: -13, w: 8, h: 5, color: '#5b5089' }, { setting: 'Santuario', desc: 'Dietro l’altare si apre la scala per la cripta.' });
+  add('room', g, 'Sagrestia', { shape: 'square', x: 9, y: -6, w: 6, h: 6, color: '#6b5f55' }, { setting: 'Magazzino', items: [row('Chiave della cripta', 1, 'nel cassetto della scrivania')] });
+  add('room', g, 'Campanile', { shape: 'oct', x: -14, y: -5, w: 6, h: 6 }, { setting: 'Rovine', desc: 'Punto panoramico, scorciatoia sbloccabile.' });
+  add('corridor', g, 'Passaggio est', { pts: [[5, -3], [9, -3]], w: 2 });
+  add('corridor', g, 'Passaggio ovest', { pts: [[-8, -2], [-5, -2]], w: 2 });
+  add('door', g, 'Portone', { kind: 'double', x: 0, y: 6, w: 2.5 }); add('door', g, 'Varco absidale', { kind: 'open', x: 0, y: -8, w: 3 });
+  add('marker', g, 'Ingresso', { kind: 'start', x: 0, y: 4 }); add('marker', g, 'Altare', { kind: 'checkpoint', x: -2.5, y: -10 });
+  add('marker', g, 'Accolito', { kind: 'enemy', x: -3, y: -5 }); add('marker', g, 'Accolito capo', { kind: 'enemy', x: 3, y: 1 });
+  add('marker', g, 'Chiave della cripta', { kind: 'key', x: 13, y: -1.5 }); add('marker', g, 'Campana', { kind: 'interact', x: -11, y: -4 });
+  add('room', c1, 'Ossario', { shape: 'circle', x: -4, y: -14, w: 8, h: 8, color: '#6b5f55' }, { setting: 'Cripta', desc: 'Teschi impilati fino al soffitto.', enemies: [row('Scheletro', 4, 'si rialzano dopo 20 secondi')] });
+  add('room', c1, 'Sala dei sarcofagi', { shape: 'cross', x: -6, y: -2, w: 12, h: 10, color: '#456087' }, { setting: 'Cripta', desc: 'Quattro sarcofagi, uno è vuoto e nasconde una leva.', enemies: [row('Cavaliere caduto', 1, 'miniboss')], events: [row('Leva del sarcofago', 1, 'apre il passaggio segreto')], tags: 'puzzle, combattimento' });
+  add('room', c1, 'Cappella murata', { shape: 'hex', x: 10, y: 0, w: 7, h: 6, color: '#7a4c74' }, { setting: 'Santuario', items: [row('Reliquiario', 1, 'raro')] });
+  add('corridor', c1, 'Galleria', { pts: [[0, -6], [0, -2]], w: 2 }); add('corridor', c1, 'Cunicolo', { pts: [[6, 3], [10, 3]], w: 1.5 });
+  add('door', c1, 'Passaggio segreto', { kind: 'secret', x: 6, y: 3, w: 1.5, rot: 90 });
+  add('marker', c1, 'Cavaliere caduto', { kind: 'boss', x: 0, y: 5.5 }); add('marker', c1, 'Leva', { kind: 'interact', x: -4.5, y: 3 });
+  add('marker', c1, 'Reliquiario', { kind: 'item', x: 14.5, y: 1.5 }); add('marker', c1, 'Lame a scatto', { kind: 'trap', x: 0, y: -4 });
+  const cave = add('room', c2, 'Lago sotterraneo', { shape: 'free', smooth: true, x: 0, y: 0, w: 1, h: 1, pts: [], color: '#3f6a6a' }, { setting: 'Caverna', desc: 'Acqua bassa, rallenta il movimento. Eco costante.', enemies: [row('Larva cieca', 6)] });
+  setRoomVerts(cave, [[-10, -6], [-3, -9], [4, -7], [8, -2], [5, 4], [-1, 5], [-4, 9], [-11, 7], [-13, 0]]);
+  const den = add('room', c2, 'Tana', { shape: 'free', smooth: true, x: 0, y: 0, w: 1, h: 1, pts: [], color: '#7a4a45' }, { setting: 'Caverna', enemies: [row('Madre delle larve', 1, 'boss finale')] });
+  setRoomVerts(den, [[14, -4], [19, -6], [23, -2], [21, 4], [15, 4]]);
+  add('corridor', c2, 'Fenditura', { pts: [[7, -1], [14, -1]], w: 1.5 });
+  add('marker', c2, 'Madre delle larve', { kind: 'boss', x: 20.5, y: 1.5 }); add('marker', c2, 'Riva', { kind: 'checkpoint', x: -10, y: 4 }); add('marker', c2, 'Sbocco', { kind: 'exit', x: 20.5, y: -3.5 }); add('marker', c2, 'Relitto', { kind: 'poi', x: -6, y: -4 });
+  add('stair', g, 'Scala dell’abside', { kind: 'stairs', w: 2, a: { level: g.id, x: 1.5, y: -8.8 }, b: { level: c1.id, x: 1.5, y: -12 } });
+  add('stair', c1, 'Pozzo', { kind: 'spiral', w: 2, a: { level: c1.id, x: -2.5, y: -8.5 }, b: { level: c2.id, x: -2.5, y: -6 } });
+  return p;
+}

@@ -1,0 +1,270 @@
+'use strict';
+/* Disegno della mappa. Un'unica camera ortografica: la pianta è la vista con inclinazione 90°. */
+
+const THEMES = {
+  dark: { label: 'Scuro', bg: '#000000', grid: 'rgba(255,255,255,.085)', major: 'rgba(255,255,255,.17)', floor: '#3b3b42', corridor: '#2c2c32', wall: '#d9d9df', side: '#7d7d88', ink: '#ffffff', dim: '#a6a6b0', stair: '#8a8a94', stairInk: '#141416', plate: 'rgba(255,255,255,.035)', plateLine: 'rgba(255,255,255,.2)', axisX: '#ef4a50', axisY: '#33c46b' },
+  blueprint: { label: 'Blueprint', bg: '#0f2f57', grid: 'rgba(190,220,255,.1)', major: 'rgba(190,220,255,.2)', floor: '#1d4677', corridor: '#183d6a', wall: '#e6f1ff', side: '#7fa3cf', ink: '#ffffff', dim: '#b8d0ec', stair: '#9dbde2', stairInk: '#0f2f57', plate: 'rgba(200,225,255,.05)', plateLine: 'rgba(200,225,255,.35)', axisX: '#ff8d8d', axisY: '#8ce0b0' },
+  paper: { label: 'Carta', bg: '#ffffff', grid: 'rgba(0,0,0,.08)', major: 'rgba(0,0,0,.16)', floor: '#e6e6ea', corridor: '#f1f1f4', wall: '#1b1b20', side: '#6c6c76', ink: '#111114', dim: '#5b5b65', stair: '#c6c6ce', stairInk: '#1b1b20', plate: 'rgba(0,0,0,.03)', plateLine: 'rgba(0,0,0,.28)', axisX: '#d6353b', axisY: '#1f9a50' }
+};
+const ACCENT = '#8f5cff', FONT = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const lum = hex => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * .299 + (n >> 8 & 255) * .587 + (n & 255) * .114) / 255; };
+const inkOn = hex => lum(hex) > .55 ? '#111114' : '#ffffff';
+const iconPaths = {}; const iconPath = n => iconPaths[n] ||= new Path2D(ICONS[n]);
+
+function levelHeights(p, spread) {
+  let h = 0; return p.levels.map((l, i) => { const v = h + i * spread; h += l.height / p.settings.metres; return v; });
+}
+function makeView(W, H, S, cam) {
+  const y = cam.yaw * Math.PI / 180, pt = cam.pitch * Math.PI / 180, c = Math.cos(y), s = Math.sin(y), sp = Math.sin(pt), cp = Math.cos(pt), z = cam.zoom, ch = cam.h || 0;
+  return {
+    W, H, S, cam, sp, cp, plan: cam.pitch > 89.9 && Math.abs(cam.yaw) < .01,
+    toScreen(x, yy, h = 0) { const dx = x - cam.x, dy = yy - cam.y; return [W / 2 + (dx * c - dy * s) * z, H / 2 + ((dx * s + dy * c) * sp - (h - ch) * cp) * z]; },
+    toWorld(sx, sy, h = 0) { const rx = (sx - W / 2) / z, ry = ((sy - H / 2) / z + (h - ch) * cp) / sp; return [cam.x + rx * c + ry * s, cam.y - rx * s + ry * c]; },
+    apply(ctx, h = 0, up = 0) { const [e, f] = this.toScreen(0, 0, h + up); ctx.setTransform(S * z * c, S * z * s * sp, -S * z * s, S * z * c * sp, S * e, S * f); },
+    screen(ctx) { ctx.setTransform(S, 0, 0, S, 0, 0); }
+  };
+}
+
+const buffers = {};
+function buffer(name, w, h) {
+  const c = buffers[name] ||= document.createElement('canvas'); w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h));
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, w, h); return x;
+}
+function trace(ctx, pts, close) { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); if (close) ctx.closePath(); }
+function extended(pts, a, b) {
+  const P = pts.map(q => [...q]), push = (q, r, d) => { const L = dist(q, r) || 1; q[0] += (q[0] - r[0]) / L * d; q[1] += (q[1] - r[1]) / L * d; };
+  const first = [...pts[1]], last = [...pts.at(-2)]; push(P[0], first, a); push(P.at(-1), last, b); return P;
+}
+
+/* ---------- Strati in coordinate di mondo ---------- */
+function paintFloors(ctx, p, lid, T) {
+  const L = levelEls(p, lid); ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
+  for (const e of L) if (e.type === 'corridor') { const o = corridorOpen(p, e); trace(ctx, extended(e.pts, o[0], o[1])); ctx.strokeStyle = e.color || T.corridor; ctx.lineWidth = e.w; ctx.stroke(); }
+  for (const e of L) if (e.type === 'room') { trace(ctx, roomPoly(e), true); ctx.fillStyle = e.color || T.floor; ctx.fill(); }
+}
+/* I muri nascono su uno strato trasparente: i corridoi e le porte lo "bucano" dove serve. */
+function paintWalls(ctx, p, lid, color) {
+  const L = levelEls(p, lid), t = p.settings.wall, cor = L.filter(e => e.type === 'corridor'), rooms = L.filter(e => e.type === 'room');
+  const cut = f => { ctx.globalCompositeOperation = 'destination-out'; f(); ctx.globalCompositeOperation = 'source-over'; };
+  ctx.strokeStyle = ctx.fillStyle = color; ctx.lineJoin = 'miter'; ctx.miterLimit = 6; ctx.lineCap = 'butt';
+  for (const e of cor) { const o = corridorOpen(p, e); trace(ctx, extended(e.pts, o[0] || t / 2, o[1] || t / 2)); ctx.lineWidth = e.w + t; ctx.stroke(); }
+  for (const e of rooms) { trace(ctx, roomPoly(e), true); cut(() => ctx.fill()); ctx.lineWidth = t; ctx.stroke(); }
+  for (const e of cor) { const o = corridorOpen(p, e); trace(ctx, extended(e.pts, o[0] || -t / 2, o[1] || -t / 2)); ctx.lineWidth = Math.max(.01, e.w - t); cut(() => ctx.stroke()); }
+  for (const e of L) if (e.type === 'wall') { trace(ctx, e.pts); ctx.lineWidth = e.w; ctx.lineCap = 'square'; ctx.stroke(); ctx.lineCap = 'butt'; }
+  for (const e of L) if (e.type === 'door') {
+    ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.rot * Math.PI / 180);
+    cut(() => ctx.fillRect(-e.w / 2, -t * .75, e.w, t * 1.5)); ctx.restore();
+  }
+}
+function paintDoors(ctx, p, lid, T) {
+  const t = p.settings.wall;
+  for (const e of levelEls(p, lid)) if (e.type === 'door') {
+    const w = e.w, col = e.color || T.wall;
+    ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.rot * Math.PI / 180); if (e.flip) ctx.scale(1, -1); if (e.hinge) ctx.scale(-1, 1);
+    ctx.fillStyle = T.corridor; ctx.fillRect(-w / 2, -t * .55, w, t * 1.1);
+    ctx.strokeStyle = ctx.fillStyle = col; ctx.lineWidth = .07; ctx.lineCap = 'butt'; ctx.setLineDash([]);
+    const leaf = (x, dir, r) => { ctx.lineWidth = .11; trace(ctx, [[x, 0], [x, -r]]); ctx.stroke(); ctx.lineWidth = .05; ctx.beginPath(); ctx.arc(x, 0, r, -Math.PI / 2, dir > 0 ? 0 : -Math.PI, dir < 0); ctx.stroke(); };
+    const rect = () => ctx.strokeRect(-w / 2, -t * .4, w, t * .8);
+    if (e.kind === 'door') leaf(-w / 2, 1, w);
+    if (e.kind === 'double') { leaf(-w / 2, 1, w / 2); leaf(w / 2, -1, w / 2); }
+    if (e.kind === 'locked') { ctx.fillStyle = '#f5c542'; ctx.fillRect(-w / 2, -t * .4, w, t * .8); ctx.fillStyle = '#111114'; ctx.beginPath(); ctx.arc(0, 0, t * .28, 0, 7); ctx.fill(); }
+    if (e.kind === 'secret') { ctx.setLineDash([.16, .12]); rect(); ctx.setLineDash([]); ctx.font = `700 .62px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.translate(0, -.62); if (e.hinge) ctx.scale(-1, 1); if (e.flip) ctx.scale(1, -1); ctx.rotate((e.flip ? 1 : -1) * (e.hinge ? -1 : 1) * e.rot * Math.PI / 180); ctx.fillStyle = T.ink; ctx.fillText('S', 0, 0); }
+    if (e.kind === 'gate') { for (let i = 0, n = Math.max(3, Math.round(w / .3)); i <= n; i++) { ctx.beginPath(); ctx.arc(-w / 2 + w * i / n, 0, .065, 0, 7); ctx.fill(); } trace(ctx, [[-w / 2, 0], [w / 2, 0]]); ctx.lineWidth = .03; ctx.stroke(); }
+    if (e.kind === 'window') { rect(); trace(ctx, [[-w / 2, 0], [w / 2, 0]]); ctx.stroke(); }
+    ctx.restore();
+  }
+}
+function paintStairs(ctx, p, lid, T) {
+  for (const e of levelEls(p, lid)) if (e.type === 'stair') {
+    const own = stairEnds(e, lid), fill = e.color || T.stair, ink = e.color ? inkOn(e.color) : T.stairInk; ctx.lineWidth = .05; ctx.lineCap = 'butt'; ctx.setLineDash([]);
+    if (STAIRS[e.kind].run) {
+      const here = own[0] === e.a ? 0 : 1, L = dist([e.a.x, e.a.y], [e.b.x, e.b.y]);
+      ctx.save(); ctx.translate(e.a.x, e.a.y); ctx.rotate(Math.atan2(e.b.y - e.a.y, e.b.x - e.a.x));
+      const h = e.w / 2, mid = L * .55;
+      /* La metà lontana appartiene all'altro livello: si vede attenuata, oltre la linea di taglio. */
+      for (const [a, b, al] of here ? [[L - mid, L, 1], [0, L - mid, .4]] : [[0, mid, 1], [mid, L, .4]]) { ctx.globalAlpha *= al; ctx.fillStyle = fill; ctx.fillRect(a, -h, b - a, e.w); ctx.globalAlpha /= al; }
+      ctx.strokeStyle = ink; ctx.strokeRect(0, -h, L, e.w);
+      if (e.kind === 'stairs') for (let i = 1, n = Math.max(2, Math.round(L / .42)); i < n; i++) { trace(ctx, [[L * i / n, -h], [L * i / n, h]]); ctx.stroke(); }
+      const c = here ? L - mid : mid; ctx.lineWidth = .08; trace(ctx, [[c - .2, h], [c, .15], [c + .12, -.15], [c + .2, -h]]); ctx.stroke();
+      const [s, f] = !here ? [.3, L - .3] : [L - .3, .3], d = Math.sign(f - s); trace(ctx, [[s, 0], [f, 0]]); ctx.stroke(); trace(ctx, [[f - d * .35, -.25], [f, 0], [f - d * .35, .25]]); ctx.stroke();
+      ctx.restore();
+    } else for (const q of own) {
+      const r = e.w / 2; ctx.save(); ctx.translate(q.x, q.y); ctx.fillStyle = fill; ctx.strokeStyle = ink; ctx.beginPath();
+      if (e.kind === 'spiral') {
+        ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.stroke();
+        for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; trace(ctx, [[Math.cos(a) * r * .22, Math.sin(a) * r * .22], [Math.cos(a) * r, Math.sin(a) * r]]); ctx.stroke(); }
+        ctx.beginPath(); ctx.arc(0, 0, r * .22, 0, 7); ctx.fillStyle = ink; ctx.fill();
+      } else {
+        ctx.rect(-r, -r, e.w, e.w); ctx.fill(); ctx.stroke();
+        if (e.kind === 'ladder') { const k = r * .5; trace(ctx, [[-k, -r], [-k, r]]); ctx.stroke(); trace(ctx, [[k, -r], [k, r]]); ctx.stroke(); for (let i = 1; i < 6; i++) { const y = -r + e.w * i / 6; trace(ctx, [[-k, y], [k, y]]); ctx.stroke(); } }
+        if (e.kind === 'lift') { trace(ctx, [[-r, -r], [r, r]]); ctx.stroke(); trace(ctx, [[r, -r], [-r, r]]); ctx.stroke(); }
+        if (e.kind === 'hatch') { const k = r * .65; ctx.setLineDash([.18, .12]); ctx.strokeRect(-k, -k, k * 2, k * 2); ctx.setLineDash([]); }
+      }
+      ctx.restore();
+    }
+  }
+}
+function paintGrid(ctx, v, T, h) {
+  const z = v.cam.zoom, cs = [[0, 0], [v.W, 0], [v.W, v.H], [0, v.H]].map(q => v.toWorld(...q, h)), b = boundsOf(cs);
+  const lines = step => { ctx.beginPath(); for (let x = Math.floor(b.x / step) * step; x <= b.x + b.w; x += step) { ctx.moveTo(x, b.y); ctx.lineTo(x, b.y + b.h); } for (let y = Math.floor(b.y / step) * step; y <= b.y + b.h; y += step) { ctx.moveTo(b.x, y); ctx.lineTo(b.x + b.w, y); } };
+  ctx.save(); v.apply(ctx, h); ctx.lineCap = 'butt'; ctx.lineWidth = 1 / z;
+  if (z >= 9) { lines(1); ctx.strokeStyle = T.grid; ctx.setLineDash([1.5 / z, 2.5 / z]); ctx.stroke(); ctx.setLineDash([]); }
+  lines(z < 2.5 ? 25 : 5); ctx.strokeStyle = T.major; ctx.stroke();
+  ctx.globalAlpha = .55; ctx.strokeStyle = T.axisX; trace(ctx, [[b.x, 0], [b.x + b.w, 0]]); ctx.stroke(); ctx.strokeStyle = T.axisY; trace(ctx, [[0, b.y], [0, b.y + b.h]]); ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- Etichette e punti, in pixel di schermo ---------- */
+function drawMarker(ctx, m, x, y, r, T) {
+  const M = MARKERS[m.kind], col = m.color || M.color; ctx.save();
+  ctx.beginPath(); ctx.arc(x, y, r + 1.5, 0, 7); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = col; ctx.fill();
+  const k = r * 1.35 / 24; ctx.translate(x - 12 * k, y - 12 * k); ctx.scale(k, k); ctx.strokeStyle = inkOn(col); ctx.lineWidth = 2.1; ctx.lineCap = ctx.lineJoin = 'round'; ctx.stroke(iconPath(M.icon)); ctx.restore();
+}
+function haloText(ctx, s, x, y, ink, halo) { if (halo) { ctx.lineWidth = 3.5; ctx.lineJoin = 'round'; ctx.strokeStyle = halo; ctx.strokeText(s, x, y); } ctx.fillStyle = ink; ctx.fillText(s, x, y); }
+function wrap(ctx, s, max) {
+  const out = []; let l = '';
+  for (const w of s.split(/\s+/)) { const t = l ? l + ' ' + w : w; if (ctx.measureText(t).width > max && l) { out.push(l); l = w; } else l = t; }
+  out.push(l); if (out.length > 3) { out.length = 3; out[2] += '…'; }
+  return out.map(q => { if (ctx.measureText(q).width <= max) return q; while (q.length > 2 && ctx.measureText(q + '…').width > max) q = q.slice(0, -1); return q + '…'; });
+}
+const hits = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+
+function paintLabels(ctx, p, lid, v, T, o, h = 0) {
+  const L = levelEls(p, lid), z = v.cam.zoom, k = o.labelScale || 1, busy = [], C = o.codeMap || codes(p), wallH = v.plan ? 0 : o.wallH || 0;
+  const mr = clamp(z * .42, 7, 13) * k; v.screen(ctx); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.setLineDash([]);
+  const pins = o.markers === false ? [] : L.filter(e => e.type === 'marker').map(m => {
+    const [x, y0] = v.toScreen(m.x, m.y, h), y = v.plan ? y0 : v.toScreen(m.x, m.y, h + wallH + .7)[1]; busy.push([x - mr - 3, y - mr - 3, x + mr + 3, Math.max(y, y0) + mr + 3]); if (o.markerNames && z > 12) { ctx.font = `500 ${10 * k}px ${FONT}`; const w = ctx.measureText(m.name).width / 2 + 3; busy.push([x - w, y + mr, x + w, y + mr + 15 * k]); } return { m, x, y, y0 };
+  });
+  /* Destinazione delle scale */
+  if (z > 7) for (const e of L) if (e.type === 'stair') for (const q of stairEnds(e, lid)) {
+    const other = q === e.a ? e.b : e.a, j = levelIndex(p, other.level); if (j < 0) continue;
+    const s = (j > levelIndex(p, lid) ? '↑ ' : '↓ ') + p.levels[j].name, fs = clamp(z * .34, 9, 12) * k; ctx.font = `600 ${fs}px ${FONT}`;
+    const w = ctx.measureText(s).width + 10 * k, dy = other.y - q.y, dx = other.x - q.x, run = STAIRS[e.kind].run;
+    let [x, y] = v.toScreen(q.x, q.y, h); const gap = run ? 0 : e.w / 2 * z;
+    if (v.plan && run && Math.abs(dx) > Math.abs(dy)) y += e.w / 2 * z + fs; else y += (run && dy > 0 ? -1 : 1) * (gap + fs);
+    const b = [x - w / 2, y - fs * .8, x + w / 2, y + fs * .8]; busy.push(b);
+    ctx.fillStyle = T.stairInk; ctx.strokeStyle = T.stair; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(b[0], b[1], w, fs * 1.6, 4 * k); ctx.fill(); ctx.stroke(); ctx.fillStyle = lum(T.stairInk) > .55 ? '#111114' : '#fff'; ctx.fillText(s, x, y + .5);
+    const f = boundsOf((run ? stairQuad(e) : elPoints(e, lid)).map(c => v.toScreen(...c, h))); busy.push([f.x - 5, f.y - 3, f.x + f.w + 5, f.y + f.h + 3]);
+  }
+  if (o.names !== false) {
+    for (const e of L) if (e.type === 'room' && !e.noLabel) {
+      const P = roomPoly(e), c = roomCenter(e), sb = boundsOf(P.map(q => v.toScreen(...q, h))), fs = clamp(z * .5, 8, 15) * k; if (sb.w < 22 || sb.h < 12) continue;
+      ctx.font = `600 ${fs}px ${FONT}`; const max = Math.max(26, sb.w * .86), lines = wrap(ctx, e.name, max), code = o.codes && C[e.id], w = Math.max(...lines.map(s => ctx.measureText(s).width)), H = (lines.length + (code ? .85 : 0)) * fs * 1.2;
+      const [cx, cy] = v.toScreen(...c, h); let at = null, st = fs * .8;
+      const tries = [[0, 0]]; for (let i = 1; i < 14; i++) for (const [a, b] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) tries.push([a * i, b * i]);
+      for (const [i, j] of tries) {
+        const x = cx + i * st, y = cy + j * st, b = [x - w / 2, y - H / 2, x + w / 2, y + H / 2];
+        if (busy.some(q => hits(q, b))) continue;
+        if ((i || j) && ![[x - w * .45, b[1]], [x + w * .45, b[1]], [x - w * .45, b[3]], [x + w * .45, b[3]]].every(q => inPoly(v.toWorld(...q, h), P))) continue;
+        at = [x, y]; busy.push(b); break;
+      }
+      const f = e.color || T.floor, ink = inkOn(f); const lx = at ? at[0] : cx; let y = (at ? at[1] : cy) - H / 2 + fs * .6;
+      if (code) { ctx.font = `500 ${fs * .8}px ${FONT}`; ctx.globalAlpha = .85; haloText(ctx, code, lx, y, ink, f); ctx.globalAlpha = 1; y += fs * 1.02; ctx.font = `600 ${fs}px ${FONT}`; }
+      for (const s of lines) { haloText(ctx, s, lx, y, ink, f); y += fs * 1.2; }
+    }
+    for (const e of L) if (e.type === 'corridor' && !e.noLabel) {
+      let bi = 1; for (let i = 1; i < e.pts.length; i++) if (dist(e.pts[i], e.pts[i - 1]) > dist(e.pts[bi], e.pts[bi - 1]) + .01) bi = i;
+      const a = v.toScreen(...e.pts[bi - 1], h), b = v.toScreen(...e.pts[bi], h), len = dist(a, b), fs = clamp(z * .36, 7.5, 12) * k; ctx.font = `500 ${fs}px ${FONT}`;
+      const code = o.codes ? C[e.id] : ''; if (e.w * z * v.sp < fs) continue;
+      let r = Math.atan2(b[1] - a[1], b[0] - a[0]); if (r > Math.PI / 2 + .01 || r <= -Math.PI / 2 + .01) r += Math.PI;
+      /* Il nome scorre lungo il tratto finché trova posto; se non c'è, resta il solo codice. */
+      let put = null; for (const s of code ? [code + '  ' + e.name, code] : [e.name]) {
+        const w = ctx.measureText(s).width, room = len - w - 6; if (room < 0) continue;
+        for (const t of [.5, .35, .65, .2, .8, 0, 1]) {
+          const d = (w / 2 + 3 + room * t) / len, x = a[0] + (b[0] - a[0]) * d, y = a[1] + (b[1] - a[1]) * d, bw = (Math.abs(Math.cos(r)) * w + Math.abs(Math.sin(r)) * fs) / 2, bh = (Math.abs(Math.sin(r)) * w + Math.abs(Math.cos(r)) * fs) / 2;
+          if (!busy.some(q => hits(q, [x - bw, y - bh, x + bw, y + bh]))) { put = [s, x, y]; break; }
+        } if (put) break;
+      }
+      if (!put) continue; const f = e.color || T.corridor; ctx.save(); ctx.translate(put[1], put[2]); ctx.rotate(r); haloText(ctx, put[0], 0, 0, inkOn(f), f); ctx.restore();
+    }
+  }
+  for (const e of L) if (e.type === 'text') { const [x, y] = v.toScreen(e.x, e.y, h), fs = e.size * z; if (fs < 3) continue; ctx.save(); ctx.translate(x, y); ctx.rotate((e.rot || 0) * Math.PI / 180); ctx.font = `600 ${fs}px ${FONT}`; haloText(ctx, e.name, 0, 0, e.color || T.ink, T.bg); ctx.restore(); }
+  for (const { m, x, y, y0 } of pins) { if (!v.plan) { ctx.strokeStyle = m.color || MARKERS[m.kind].color; ctx.lineWidth = 1.5; trace(ctx, [[x, y0], [x, y]]); ctx.stroke(); } drawMarker(ctx, m, x, y, mr, T); }
+  if (o.markerNames && z > 12) { ctx.font = `500 ${10 * k}px ${FONT}`; for (const { m, x, y } of pins) haloText(ctx, m.name, x, y + mr + 8 * k, T.ink, T.bg); }
+}
+
+/* ---------- Vista completa ---------- */
+function renderView(ctx, p, v, o) {
+  const T = THEMES[o.theme || p.settings.theme], { W, H, S } = v;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, W * S, H * S);
+  if (!o.transparent) { ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W * S, H * S); }
+  const shown = p.levels.filter(l => o.levels ? o.levels.includes(l.id) : l.visible);
+  if (v.plan) {
+    if (o.grid !== false) paintGrid(ctx, v, T, 0);
+    const draw = (l, alpha) => {
+      ctx.save(); ctx.globalAlpha = alpha; v.apply(ctx); paintFloors(ctx, p, l.id, T); if (alpha === 1) paintStairs(ctx, p, l.id, T);
+      const w = buffer('plan', W * S, H * S); v.apply(w); paintWalls(w, p, l.id, T.wall);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(w.canvas, 0, 0); ctx.restore();
+      if (alpha === 1) { v.apply(ctx); paintDoors(ctx, p, l.id, T); }
+    };
+    if (o.ghosts) for (const l of shown) if (l.id !== o.active) draw(l, p.settings.ghost * l.opacity * .6);
+    const a = p.levels.find(l => l.id === o.active);
+    if (a && shown.includes(a)) { draw(a, 1); paintLabels(ctx, p, a.id, v, T, o); }
+    return;
+  }
+  const hs = levelHeights(p, v.cam.spread || 0), wallH = v.cam.walls ?? 1; o = { ...o, wallH };
+  if (o.grid !== false) paintGrid(ctx, v, T, hs[0]);
+  const all = levelBounds(p, shown.map(l => l.id)) || { x: -5, y: -5, w: 10, h: 10 }, pad = 1.5, B = { x: all.x - pad, y: all.y - pad, w: all.w + pad * 2, h: all.h + pad * 2 };
+  shown.forEach(l => {
+    const i = levelIndex(p, l.id), h = hs[i], fade = l.opacity < 1, c = fade ? buffer('level', W * S, H * S) : ctx, act = l.id === o.active;
+    v.apply(c, h); c.fillStyle = T.plate; c.fillRect(B.x, B.y, B.w, B.h); c.strokeStyle = act && !o.export ? ACCENT : T.plateLine; c.lineWidth = (act && !o.export ? 1.8 : 1) / v.cam.zoom; c.strokeRect(B.x, B.y, B.w, B.h);
+    paintFloors(c, p, l.id, T); paintDoors(c, p, l.id, T); paintStairs(c, p, l.id, T);
+    /* Estrusione: lo strato dei muri è ripetuto in altezza, dal basso verso l'alto. */
+    const res = Math.min(v.cam.zoom * S, 3000 / Math.max(B.w, B.h)), px = wallH * v.cam.zoom * v.cp * S, n = Math.min(60, Math.ceil(px / 1.2));
+    const layer = (name, col) => { const w = buffer(name, B.w * res, B.h * res); w.setTransform(res, 0, 0, res, -B.x * res, -B.y * res); paintWalls(w, p, l.id, col); return w.canvas; };
+    if (n > 0) { const side = layer('side', T.side); for (let k = 0; k < n; k++) { v.apply(c, h, wallH * k / n); c.drawImage(side, B.x, B.y, side.width / res, side.height / res); } }
+    const top = layer('top', T.wall); v.apply(c, h, wallH); c.drawImage(top, B.x, B.y, top.width / res, top.height / res);
+    if (o.sel) for (const e of levelEls(p, l.id)) if (o.sel.has(e.id)) { v.apply(c, h, wallH); outline(c, e, l.id, v); }
+    paintLabels(c, p, l.id, v, T, o, h);
+    v.screen(c); const cs = [[B.x, B.y], [B.x + B.w, B.y], [B.x + B.w, B.y + B.h], [B.x, B.y + B.h]].map(q => v.toScreen(...q, h)), lc = cs.reduce((a, b) => b[0] < a[0] ? b : a);
+    c.font = `600 ${12 * (o.labelScale || 1)}px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle'; const tx = Math.max(12, lc[0]); haloText(c, `${o.num ? o.num[l.id] : i + 1}  ${l.name}`, tx, lc[1] - 14, act && !o.export ? '#b79bff' : T.ink, T.bg);
+    if (fade) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = l.opacity; ctx.drawImage(c.canvas, 0, 0); ctx.restore(); }
+    for (const e of levelEls(p, l.id)) if (e.type === 'stair') { const [lo, hi] = levelIndex(p, e.a.level) < levelIndex(p, e.b.level) ? [e.a, e.b] : [e.b, e.a]; if (lo.level === l.id && shown.some(q => q.id === hi.level)) stairs3D(ctx, e, lo, hi, hs[i], hs[levelIndex(p, hi.level)], v, T, p); }
+  });
+  /* Congiunzioni sempre leggibili, anche dietro ai livelli superiori */
+  v.screen(ctx); const done = new Set();
+  for (const l of shown) for (const e of levelEls(p, l.id)) if (e.type === 'stair' && !done.has(e.id) && [e.a, e.b].every(q => shown.some(s => s.id === q.level))) {
+    done.add(e.id); const [A, B2] = [e.a, e.b].map(q => v.toScreen(q.x, q.y, hs[levelIndex(p, q.level)])); const col = e.color || ACCENT;
+    ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); trace(ctx, [A, B2]); ctx.stroke(); ctx.setLineDash([]);
+    for (const q of [A, B2]) { ctx.beginPath(); ctx.arc(...q, 4, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke(); }
+  }
+}
+function stairs3D(ctx, e, lo, hi, h0, h1, v, T, p) {
+  const run = STAIRS[e.kind].run, dh = h1 - h0, n = clamp(Math.round(dh / .45), 8, 48), fill = e.color || T.stair;
+  v.screen(ctx); ctx.lineWidth = 1; ctx.strokeStyle = T.stairInk; ctx.fillStyle = fill; ctx.lineJoin = 'round';
+  if (e.kind === 'lift' || e.kind === 'hatch') return;
+  const L = dist([lo.x, lo.y], [hi.x, hi.y]) || 1, nx = -(hi.y - lo.y) / L * e.w / 2, ny = (hi.x - lo.x) / L * e.w / 2, at = t => [lo.x + (hi.x - lo.x) * t, lo.y + (hi.y - lo.y) * t];
+  for (let i = 0; i < n; i++) {
+    const t0 = i / n, t1 = (i + 1) / n, h = h0 + dh * t1; let q;
+    if (e.kind === 'spiral') { const a = i * .5, b = a + .5, [x, y] = at(t0), r = e.w / 2; q = [[x, y], [x + Math.cos(a) * r, y + Math.sin(a) * r], [x + Math.cos(b) * r, y + Math.sin(b) * r]]; }
+    else if (run && L > .5) { const [a, b] = [at(t0), at(t1)]; q = [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]]; }
+    else { const [x, y] = at(t0), r = e.w * .3; q = [[x - r, y - .08], [x + r, y - .08], [x + r, y + .08], [x - r, y + .08]]; }
+    trace(ctx, q.map(([x, y]) => v.toScreen(x, y, h)), true); ctx.fill(); ctx.stroke();
+  }
+}
+/* Contorno di selezione, in coordinate di mondo */
+function outline(ctx, e, lid, v, col = ACCENT) {
+  const z = v.cam.zoom; ctx.save(); ctx.setLineDash([]); ctx.strokeStyle = col; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const both = close => { ctx.globalAlpha = .3; ctx.lineWidth = 7 / z; ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 2 / z; ctx.stroke(); };
+  if (e.type === 'room') { trace(ctx, roomPoly(e), true); both(); }
+  else if (e.type === 'corridor' || e.type === 'wall') { trace(ctx, e.pts); ctx.globalAlpha = .3; ctx.lineWidth = e.w + 6 / z; ctx.lineJoin = 'miter'; ctx.lineCap = 'butt'; ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 2 / z; ctx.stroke(); }
+  else if (e.type === 'stair' && STAIRS[e.kind].run) { trace(ctx, stairQuad(e), true); both(); }
+  else if (e.type === 'stair') { for (const q of stairEnds(e, lid)) { ctx.beginPath(); ctx.rect(q.x - e.w / 2, q.y - e.w / 2, e.w, e.w); both(); } }
+  else if (e.type === 'door') { ctx.translate(e.x, e.y); ctx.rotate(e.rot * Math.PI / 180); ctx.beginPath(); ctx.rect(-e.w / 2, -.25, e.w, .5); both(); }
+  else if (e.type === 'marker') { ctx.beginPath(); ctx.arc(e.x, e.y, (clamp(z * .42, 7, 13) + 4) / z, 0, 7); both(); }
+  else if (e.type === 'text') { const w = textWidth(e); ctx.translate(e.x, e.y); ctx.rotate((e.rot || 0) * Math.PI / 180); ctx.beginPath(); ctx.rect(-w / 2 - .2, -e.size * .7, w + .4, e.size * 1.4); both(); }
+  ctx.restore();
+}
+function textWidth(e) { const c = buffers.measure ||= document.createElement('canvas'), x = c.getContext('2d'); x.font = `600 100px ${FONT}`; return x.measureText(e.name).width / 100 * e.size; }
+
+/* Inquadra i livelli indicati */
+function fitCamera(p, lids, W, H, base, pad = 60) {
+  const cam = { yaw: 0, pitch: 90, h: 0, spread: 0, ...base }, b = levelBounds(p, lids); if (!b) return { ...cam, x: 0, y: 0, zoom: 28 };
+  const hs = levelHeights(p, cam.spread), v = makeView(0, 0, 1, { ...cam, x: 0, y: 0, h: 0, zoom: 1 }), pts = [];
+  for (const l of lids) { const h = hs[levelIndex(p, l)]; for (const [x, y] of [[b.x - 1, b.y - 1], [b.x + b.w + 1, b.y - 1], [b.x - 1, b.y + b.h + 1], [b.x + b.w + 1, b.y + b.h + 1]]) pts.push(v.toScreen(x, y, cam.pitch > 89 ? 0 : h), v.toScreen(x, y, cam.pitch > 89 ? 0 : h + 1.5)); }
+  const s = boundsOf(pts), zoom = clamp(Math.min((W - pad * 2) / s.w, (H - pad * 2) / s.h), .5, cam.pitch > 89 ? 60 : 200);
+  cam.x = b.x + b.w / 2; cam.y = b.y + b.h / 2; const q = v.toScreen(cam.x, cam.y, 0);
+  cam.h = cam.pitch > 89 ? 0 : -((s.y + s.h / 2) - q[1]) / v.cp; cam.zoom = zoom; return cam;
+}

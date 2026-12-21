@@ -1,0 +1,38 @@
+# Dedalo
+
+Editor di mappe a più livelli per il level design: disegna stanze, corridoi e scale, annota nemici, oggetti ed eventi, poi esporta immagini e documenti pronti per il team.
+
+## Scarica
+
+| Sistema | Download | Requisiti |
+| --- | --- | --- |
+| **Mac** | [**Dedalo-macOS.zip**](https://github.com/AleksAttanasio/Dedalo/releases/latest/download/Dedalo-macOS.zip) | macOS 13 o successivo, Apple Silicon o Intel |
+| **Windows** | [**Dedalo-Windows.exe**](https://github.com/AleksAttanasio/Dedalo/releases/latest/download/Dedalo-Windows.exe) | Windows 10 o 11 a 64 bit |
+
+I link portano sempre all'ultima versione. Le precedenti, con le novità di ciascuna, sono nella [pagina delle release](https://github.com/AleksAttanasio/Dedalo/releases).
+
+Al primo avvio il sistema chiede una conferma, perché l'app non è firmata con un certificato a pagamento: vedi [come aprirla su Mac e Windows](docs/installazione.md).
+
+![Pianta di un livello, con stanze, punti e annotazioni](docs/immagini/pianta.png)
+
+## Cosa fa
+
+- **Disegno su griglia:** stanze in undici forme, a poligono o a mano libera, corridoi, muri interni, porte e testi.
+- **Più livelli collegati:** scale, rampe, ascensori e botole uniscono i piani. La vista esplosa li mostra tutti insieme.
+- **Annotazioni:** ambientazione, descrizione, nemici, oggetti, eventi e campi liberi per ogni stanza.
+- **Punti sulla mappa:** nemici, boss, chiavi, checkpoint, trappole, PNG, inizio e uscita.
+- **Asset di gioco:** una libreria di nomi completi, da richiamare nei testi con `@`.
+- **Esportazione:** un pacchetto ZIP con immagini PNG, annotazioni in Markdown e la mappa riapribile.
+
+![Vista esplosa di una mappa a tre livelli](docs/immagini/esploso.png)
+
+L'app funziona senza connessione e le mappe restano sul tuo computer.
+
+## Documentazione
+
+- [Installazione](docs/installazione.md): primo avvio, aggiornamento, dove sono le mappe
+- [Guida all'uso](docs/guida.md): strumenti, livelli, annotazioni, esportazione
+- [Scorciatoie](docs/scorciatoie.md): tastiera e mouse, su Mac e Windows
+- [Formato dei file](docs/formato-file.md): struttura di `.dedalo.json`
+- [Sviluppo](docs/sviluppo.md): codice, compilazione, nuove release
+- [Novità](CHANGELOG.md)

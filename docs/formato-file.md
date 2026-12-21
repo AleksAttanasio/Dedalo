@@ -1,0 +1,59 @@
+# Formato dei file
+
+Una mappa è un file JSON con estensione `.dedalo.json`, in UTF-8. All'apertura Dedalo controlla la struttura, completa i campi mancanti e scarta gli oggetti non validi.
+
+## Mappa
+
+| Campo | Contenuto |
+| --- | --- |
+| `format` | Sempre `"dedalo"`: senza, il file viene rifiutato |
+| `id`, `name` | Identificativo e nome |
+| `settings` | Tra gli altri: `metres` (metri per cella), `wall` (spessore dei muri), `ghost` (visibilità degli altri livelli), `theme` (`dark`, `blueprint`, `paper`) |
+| `levels` | Livelli, **dal più basso al più alto** |
+| `els` | Oggetti di tutti i livelli |
+| `assets` | Libreria degli asset: `name` completo e `tag` |
+
+Le coordinate sono in celle: `x` cresce verso destra, `y` verso il basso. Le rotazioni sono in gradi.
+
+## Livelli
+
+`id`, `name`, `desc`, `height` (metri), `opacity`, `visible`, `locked`.
+
+## Oggetti
+
+Tutti hanno `id`, `type`, `level`, `name`, `color` (`#rrggbb` o `null`), `rot` e `ann`. `hidden` e `locked` sono facoltativi; `seq` è l'ordine di creazione, usato per i codici.
+
+| `type` | Campi propri |
+| --- | --- |
+| `room` | `x`, `y`, `w`, `h`, `shape`; per le forme libere `pts` (da 0 a 1 rispetto al riquadro) e `smooth` |
+| `corridor`, `wall` | `pts` (elenco di `[x, y]`), `w` |
+| `door` | `kind`, `x`, `y`, `w` |
+| `stair` | `kind`, `w`, estremi `a` e `b` con `level`, `x`, `y` |
+| `marker` | `kind`, `x`, `y` |
+| `text` | `x`, `y`, `size`; il testo è `name` |
+
+Valori ammessi:
+
+- `shape`: `square`, `rect`, `circle`, `ellipse`, `semi`, `tri`, `hex`, `oct`, `L`, `T`, `cross`, `free`
+- `kind` delle porte: `door`, `double`, `locked`, `secret`, `gate`, `open`, `window`
+- `kind` delle scale: `stairs`, `ramp`, `spiral`, `ladder`, `lift`, `hatch`
+- `kind` dei punti: `enemy`, `boss`, `item`, `key`, `checkpoint`, `poi`, `interact`, `npc`, `trap`, `start`, `exit`
+
+## Annotazioni
+
+`ann` contiene i testi `setting`, `desc` e `tags`, e gli elenchi `enemies`, `items`, `events` e `fields`. Le voci degli elenchi hanno `name`, `note` e, tranne in `fields`, `qty`.
+
+Nei testi gli asset compaiono come `@tag`. In livelli e oggetti il campo `assets` ripete i nomi completi degli asset citati: serve a chi legge il file e viene ricalcolato all'apertura.
+
+## Esempio
+
+```json
+{
+  "format": "dedalo",
+  "name": "Prova",
+  "levels": [{ "id": "terra", "name": "Piano terra" }],
+  "els": [
+    { "id": "r1", "type": "room", "level": "terra", "name": "Atrio", "shape": "rect", "x": 0, "y": 0, "w": 8, "h": 5 }
+  ]
+}
+```

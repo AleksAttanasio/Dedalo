@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dedalo — Editor di mappe</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%238f5cff'/%3E%3Cpath d='M5 19V5h14v14H9V9h6v6' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="top">
+  <button id="home" class="logo" title="Mappe e file" aria-haspopup="menu" aria-label="Mappe e file"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4h16v16H9V9h6v6"/></svg></button>
+  <div id="tabs" role="tablist" aria-label="Mappe aperte"></div>
+  <button id="newTab" class="ib" title="Nuova mappa" aria-label="Nuova mappa"></button>
+</header>
+<main>
+  <aside id="left" aria-label="Livelli e oggetti">
+    <div class="phead"><label class="search"><span id="searchIc"></span><input id="q" type="search" placeholder="Cerca" aria-label="Cerca stanze, punti, tag"></label></div>
+    <div class="phead"><h2>Livelli</h2><button id="addLevel" class="ib" title="Aggiungi livello" aria-label="Aggiungi livello" aria-haspopup="menu"></button></div>
+    <div id="tree"></div>
+    <nav id="leftFoot"></nav>
+  </aside>
+  <section id="stage">
+    <canvas id="cv" tabindex="0" aria-label="Area di disegno della mappa"></canvas>
+    <div id="bar">
+      <button id="tL" class="ib" title="Mostra o nascondi livelli" aria-label="Mostra o nascondi livelli"></button>
+      <button id="undo" class="ib" title="Annulla (⌘Z)" aria-label="Annulla"></button>
+      <button id="redo" class="ib" title="Ripeti (⇧⌘Z)" aria-label="Ripeti"></button>
+      <button id="viewMenu" class="tb" aria-haspopup="menu"></button>
+      <button id="crumb" class="tb crumb" aria-haspopup="menu"></button>
+      <div class="grow"></div>
+      <div class="seg" id="mode" role="group" aria-label="Vista"><button data-m="plan">Pianta</button><button data-m="iso">Esploso</button></div>
+      <button id="zoom" class="tb" aria-haspopup="menu" title="Zoom"></button>
+      <button id="export" class="primary">Esporta</button>
+      <button id="tR" class="ib" title="Mostra o nascondi proprietà" aria-label="Mostra o nascondi proprietà"></button>
+    </div>
+    <div id="stats"></div>
+    <div id="tools" role="toolbar" aria-label="Strumenti" aria-orientation="vertical"></div>
+    <button id="gizmo" title="Trascina per ruotare, clic per cambiare vista" aria-label="Orientamento: clic per passare da pianta a vista esplosa"></button>
+    <div id="opts"></div>
+    <div id="toast" role="status"></div>
+  </section>
+  <aside id="right" aria-label="Proprietà"></aside>
+</main>
+<div id="menu" role="menu" hidden></div>
+<div id="ac" role="listbox" aria-label="Asset" hidden></div>
+<dialog id="dlg"></dialog>
+<input id="file" type="file" accept=".json,application/json" hidden>
+<script src="js/core.js"></script>
+<script src="js/render.js"></script>
+<script src="js/export.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

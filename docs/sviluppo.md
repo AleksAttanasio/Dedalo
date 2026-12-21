@@ -1,0 +1,65 @@
+# Sviluppo
+
+L'editor è una pagina HTML con CSS e JavaScript, senza dipendenze né passaggi di compilazione. Le app per Mac e Windows sono contenitori nativi che mostrano la stessa pagina.
+
+| Percorso | Contenuto |
+| --- | --- |
+| `index.html`, `css/` | Struttura e stile |
+| `js/core.js` | Modello dati, geometria, cataloghi, mappa di esempio |
+| `js/render.js` | Disegno su canvas, pianta e vista esplosa |
+| `js/export.js` | PNG, Markdown e ZIP |
+| `js/app.js` | Stato, strumenti, pannelli, tastiera |
+| `macos/` | App Mac in Swift con WKWebView |
+| `windows/` | App Windows in C# con WebView2 |
+| `test/` | Collaudo dell'app Windows e immagini della documentazione |
+
+I quattro file JavaScript condividono lo stesso spazio dei nomi e vanno caricati nell'ordine della tabella.
+
+## Provare nel browser
+
+```bash
+python3 -m http.server 4173
+```
+
+Poi apri <http://localhost:4173>. Le mappe salvate nel browser sono separate da quelle delle app.
+
+## Compilare
+
+**Mac**, con gli strumenti da riga di comando di Xcode. Crea `dist/Dedalo.app`, universale:
+
+```bash
+bash macos/build.sh
+```
+
+**Windows**, con .NET SDK 8 o successivo. Crea `windows/bin/release/Dedalo.exe`, un solo file con pagina e librerie incorporate:
+
+```bash
+dotnet build windows/Dedalo.csproj -c Release -o windows/bin/release
+```
+
+Il collaudo avvia il vero eseguibile e ne controlla avvio, salvataggio su file e conservazione delle mappe. Modifica le mappe salvate dell'app, quindi non eseguirlo dove tieni il tuo lavoro. Serve Node 22 o successivo:
+
+```bash
+node test/windows.mjs windows/bin/release/Dedalo.exe
+```
+
+Per rigenerare le immagini della documentazione serve Chrome:
+
+```bash
+node test/screenshot.mjs
+```
+
+## Pubblicare una release
+
+A ogni push su `main` GitHub Actions compila entrambe le app e collauda quella per Windows. Un tag `v*` crea anche la release con i file da scaricare.
+
+1. Aggiorna il numero in `VERSION`.
+2. Aggiungi in `CHANGELOG.md` una sezione `## <versione>`: diventa il testo della release.
+3. Fai commit e push su `main`, e attendi l'esito positivo.
+4. Crea il tag con lo stesso numero e invialo:
+
+```bash
+git tag v1.0.1 && git push origin v1.0.1
+```
+
+I nomi `Dedalo-macOS.zip` e `Dedalo-Windows.exe` non devono cambiare: i link del README puntano a quelli.
