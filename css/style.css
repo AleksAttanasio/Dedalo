@@ -148,7 +148,9 @@ input[type=range]{accent-color:var(--accent);width:100%;min-width:0}
 .uef{display:flex;gap:8px;width:min(640px,84vw);margin:8px 0}.uef select{width:auto;flex:none}
 #ueList{width:min(640px,84vw);max-height:42vh;overflow:auto}
 #ueList .chk input{flex:none}#ueList .nm{overflow-wrap:anywhere}#ueList .cd{color:var(--ink2);margin-left:auto;padding-right:8px;text-align:right;overflow-wrap:anywhere}
-.arow{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) 48px 24px;gap:6px;align-items:center;padding:2px}
+.abar{display:flex;align-items:center;gap:8px;width:min(640px,84vw);margin-top:8px;padding:0 2px}.abar :disabled,#aRepF :disabled{opacity:.45}
+#aMsg:empty{display:none}#aRepF select{width:auto}
+.arow{display:grid;grid-template-columns:15px minmax(0,1.7fr) minmax(0,1fr) 48px 24px;gap:6px;align-items:center;padding:2px}
 
 dialog{background:#222225;color:var(--ink);border:0;border-radius:14px;padding:0;max-width:min(980px,94vw);max-height:90vh;box-shadow:0 30px 90px rgba(0,0,0,.6);overflow:auto}
 dialog::backdrop{background:rgba(0,0,0,.6)}

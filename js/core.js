@@ -171,6 +171,24 @@ function assetsIn(p, ...objs) {
 const assignedAsset = (p, o) => replaceTags(o.asset || '', t => findAsset(p, t)?.name);
 const retag = (p, f) => { for (const o of [...p.levels, ...p.els]) mapTexts(o, s => replaceTags(s, f)); };
 
+/* Toglie più asset dalla libreria: il tag lascia il posto al nome completo, così nessuna annotazione perde informazioni. */
+function removeAssets(p, list) {
+  const gone = new Set(list), names = new Map(list.map(a => [a.tag, a.name])); retag(p, t => names.get(t)); p.assets = p.assets.filter(a => !gone.has(a));
+}
+/* Un asset tolto e poi rimesso in libreria torna collegato ai nemici che ne conservano il nome. */
+function relinkEnemies(p) {
+  const by = new Map(p.assets.map(a => [a.name, a.tag])); for (const e of p.els) for (const o of [e.ann, ...e.ann.enemies]) if (by.has(o.asset)) o.asset = '@' + by.get(o.asset);
+}
+/* Sostituisce un testo nei nomi o nei tag (field) di più asset. Restituisce quanti sono cambiati e quanti no perché il risultato è vuoto o già usato. */
+function replaceInAssets(p, list, field, find, to) {
+  const used = new Set(p.assets.map(a => a[field])), tags = new Map(); let done = 0, skipped = 0;
+  for (const a of list) {
+    const old = a[field]; if (!find || !old.includes(find)) continue; const s = old.replaceAll(find, () => to), v = field === 'tag' ? tagify(s) : s.replace(/\s+/g, ' ').trim(); if (v === old) continue;
+    if (!v || used.has(v)) { skipped++; continue; } used.delete(old); used.add(v); a[field] = v; done++; if (field === 'tag') tags.set(old, '@' + v);
+  }
+  if (tags.size) retag(p, t => tags.get(t)); return { done, skipped };
+}
+
 /* ---------- Asset da Unreal Engine ----------
    Ogni funzione restituisce percorsi come /Game/Nemici/BP_Scheletro (o il solo nome, se il percorso non è noto). Dei file .uasset si usa solo il nome. */
 /* Percorso su disco → percorso Unreal: la cartella Content è /Game, quella di un plugin prende il nome del plugin. */
