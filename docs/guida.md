@@ -19,11 +19,15 @@ Il logo in alto a sinistra apre il menu delle mappe: nuova, apri, salva, esporta
 | **Stanza a mano libera** | Tieni premuto e traccia il contorno, curvo o a spigoli |
 | **Corridoio**, **Muro interno** | Trascina un tratto, oppure un clic per ogni svolta e Invio per finire |
 | **Porta** | Clic su un muro: la porta si aggancia e ne segue la direzione |
+| **Finestra o buco nel muro** | Scegli tipo e larghezza, poi clic su un muro |
 | **Scala tra livelli** | Scegli tipo e destinazione, poi trascina dall'inizio alla fine |
 | **Punto** | Scegli il tipo e fai clic sulla mappa |
+| **Annotazione** | Clic in un punto qualsiasi, anche fuori dalle stanze, poi scrivi |
 | **Testo** | Clic nel punto in cui scrivere |
 
 Scala a chiocciola, scala a pioli, ascensore e botola si piazzano con un solo clic.
+
+Di una finestra o di un buco puoi regolare a destra larghezza, distanza da terra e altezza in metri: la vista esplosa li mostra a quella quota. **Ci si può passare** indica se l'apertura collega le stanze ai suoi lati, nel pannello e nei documenti esportati. È attivo per i buchi e spento per le finestre.
 
 Per cambiare la forma di una stanza fai doppio clic su di essa: trascina i punti bianchi per spostarli e quelli viola per aggiungerne.
 
@@ -52,7 +56,15 @@ Il pulsante **Esploso** mostra i livelli uno sopra l'altro. Trascina per ruotare
 
 Seleziona una stanza e compila il pannello a destra: ambiente, tag, descrizione, nemici, oggetti, eventi e campi liberi. Il segnaposto accanto a una voce la colloca sulla mappa.
 
+Le liste mostrano anche i punti già collocati nella stanza, con la loro icona: nemici e boss in **Nemici**, oggetti e chiavi in **Oggetti**, interazioni, trappole, PNG e checkpoint in **Eventi e interazioni**. Nome, dettagli e asset che cambi qui sono quelli del punto; la freccia lo seleziona sulla mappa. Un punto con lo stesso nome di una voce non viene ripetuto. **Punti nella stanza** li elenca tutti.
+
 Ogni stanza ha un codice come `3.01`: il primo numero è il livello, contato dal basso, il secondo l'ordine di creazione. Lo stesso codice compare nelle immagini e nei documenti esportati.
+
+### Annotare un punto
+
+Per una nota su un punto preciso, dentro o fuori dalle stanze, usa lo strumento **Annotazione** (`I`). Il nome compare sulla mappa; a destra aggiungi testo, tag e campi liberi. Nei documenti esportati la trovi tra i punti della stanza che la contiene, oppure tra i **Punti fuori dalle stanze**.
+
+Anche porte, finestre, buchi, muri e scale hanno un campo per le note.
 
 ### Asset di gioco
 

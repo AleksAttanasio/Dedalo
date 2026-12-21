@@ -29,7 +29,7 @@ Anche `label` e `noLabel` sono facoltativi: `label` mostra il nome dell'oggetto 
 | --- | --- |
 | `room` | `x`, `y`, `w`, `h`, `shape`; per le forme libere `pts` (da 0 a 1 rispetto al riquadro) e `smooth` |
 | `corridor`, `wall` | `pts` (elenco di `[x, y]`), `w` |
-| `door` | `kind`, `x`, `y`, `w` |
+| `door` | `kind`, `x`, `y`, `w`; per `window` e `hole` anche `sill`, `tall` e `pass` |
 | `stair` | `kind`, `w`, estremi `a` e `b` con `level`, `x`, `y` |
 | `marker` | `kind`, `x`, `y` |
 | `text` | `x`, `y`, `size`; il testo è `name` |
@@ -37,9 +37,11 @@ Anche `label` e `noLabel` sono facoltativi: `label` mostra il nome dell'oggetto 
 Valori ammessi:
 
 - `shape`: `square`, `rect`, `circle`, `ellipse`, `semi`, `tri`, `hex`, `oct`, `L`, `T`, `cross`, `free`
-- `kind` delle porte: `door`, `double`, `locked`, `secret`, `gate`, `open`, `window`
+- `kind` delle porte: `door`, `double`, `locked`, `secret`, `gate`, `open`, `window`, `hole`
 - `kind` delle scale: `stairs`, `ramp`, `spiral`, `ladder`, `lift`, `hatch`
-- `kind` dei punti: `enemy`, `boss`, `item`, `key`, `checkpoint`, `poi`, `interact`, `npc`, `trap`, `start`, `exit`
+- `kind` dei punti: `enemy`, `boss`, `item`, `key`, `checkpoint`, `poi`, `interact`, `npc`, `trap`, `start`, `exit`, `note`
+
+Per finestre e buchi `sill` è la distanza da terra e `tall` l'altezza, in metri; `pass` indica se ci si può passare. Sono facoltativi: senza, una finestra sta a 1 m da terra, è alta 1,2 m e non è attraversabile; un buco parte da terra, è alto 1,8 m ed è attraversabile.
 
 ## Annotazioni
 

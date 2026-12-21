@@ -5,6 +5,10 @@
 - Nomi di nemici, oggetti, porte, scale e muri sulla mappa: tutti insieme con `N`, oppure scelti uno per uno
 - Nomi degli asset importabili da Unreal Engine, da file o da cartella, in **Asset di gioco**
 - Un asset assegnabile a ogni nemico, nelle stanze e sulla mappa
+- Finestre e buchi nei muri con il nuovo strumento `O`: larghezza, altezza da terra e passaggio, visibili anche nella vista esplosa
+- Annotazioni in qualsiasi punto della mappa con il nuovo strumento `I`
+- Nemici, oggetti ed eventi collocati sulla mappa visibili e modificabili nelle liste della loro stanza
+- Campi liberi dei punti inclusi nei documenti esportati
 
 ## 1.0.0
 
