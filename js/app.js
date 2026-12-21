@@ -648,12 +648,22 @@ addEventListener('keydown', e => {
 }, true);
 
 function assetsDialog(tag) {
-  const p = P(), MAX = 200; let q = '', imp = null, uses = new Map();
+  const MAX = 200, sel = new Set(); let p = P(), q = '', kind = '*', imp = null, uses = new Map();
   const count = () => { uses = new Map(); for (const o of [...p.levels, ...p.els]) for (const a of assetsIn(p, o)) uses.set(a, (uses.get(a) || 0) + 1); }, more = n => n > MAX ? `<p class="empty">Altri ${n - MAX} non mostrati: usa la ricerca per trovarli.</p>` : '';
-  dialog('Asset di gioco', `<div id="aMain"><p>Aggiungi i nomi completi degli asset, poi richiamali nelle annotazioni con @ e il tag. Nell’esportazione compare il nome completo.</p><textarea id="aNew" placeholder="Un nome completo per riga, es. SM_Crypt_Wall_Broken_01" aria-label="Nuovi asset, uno per riga"></textarea><div class="aadd"><button class="primary" id="aAdd">Aggiungi</button><button class="soft" id="ueF" title="File .uasset e .umap, elenchi .txt, tabelle .csv e .json">Importa file Unreal…</button><button class="soft" id="ueD" title="La cartella Content del progetto, o una sua sottocartella">Importa cartella Unreal…</button></div><div class="aadd"><span class="meta" id="aMsg" role="status"></span></div><input type="text" id="aQ" placeholder="Cerca asset" aria-label="Cerca asset"><div id="aList"></div></div><div id="aImp" hidden></div><input type="file" id="ueFile" multiple accept=".uasset,.umap,.txt,.csv,.tsv,.json,.copy,.t3d" hidden><input type="file" id="ueDir" webkitdirectory multiple hidden>`, '<button class="soft" data-x>Fine</button>');
+  dialog('Asset di gioco', `<div id="aMain"><p>Aggiungi i nomi completi degli asset, poi richiamali nelle annotazioni con @ e il tag. Nell’esportazione compare il nome completo.</p><textarea id="aNew" placeholder="Un nome completo per riga, es. SM_Crypt_Wall_Broken_01" aria-label="Nuovi asset, uno per riga"></textarea><div class="aadd"><button class="primary" id="aAdd">Aggiungi</button><button class="soft" id="ueF" title="File .uasset e .umap, elenchi .txt, tabelle .csv e .json">Importa file Unreal…</button><button class="soft" id="ueD" title="La cartella Content del progetto, o una sua sottocartella">Importa cartella Unreal…</button></div><div class="aadd"><span class="meta" id="aMsg" role="status"></span></div><div class="uef" id="aFil"><select id="aKind" aria-label="Filtra gli asset"></select><input type="text" id="aQ" placeholder="Cerca asset" aria-label="Cerca asset"></div><div class="abar" id="aBar"><label class="chk"><input type="checkbox" id="aAll"><span id="aSel"></span></label><span class="grow"></span><button class="soft" id="aRep" aria-expanded="false" aria-controls="aRepF">Sostituisci testo…</button><button class="soft danger" id="aDel"></button></div><div class="uef" id="aRepF" hidden><select id="aRepK" aria-label="Dove sostituire"><option value="name">Nel nome</option><option value="tag">Nel tag</option></select><input type="text" id="aFind" placeholder="Trova, es. SM_Old_" aria-label="Testo da trovare"><input type="text" id="aTo" placeholder="Sostituisci con" aria-label="Testo sostitutivo"><button class="soft" id="aRepGo">Applica</button></div><div id="aList"></div></div><div id="aImp" hidden></div><input type="file" id="ueFile" multiple accept=".uasset,.umap,.txt,.csv,.tsv,.json,.copy,.t3d" hidden><input type="file" id="ueDir" webkitdirectory multiple hidden>`, '<button class="soft" data-x>Fine</button>');
+  /* Le azioni di gruppo valgono per gli asset spuntati tra quelli filtrati, anche oltre i primi MAX mostrati. */
+  const prefix = a => uePrefix({ short: a.name.split('/').at(-1) }), rowsOf = () => p.assets.map((a, i) => ({ a, i })).filter(({ a }) => (kind === '*' || (kind === '-' ? !uses.get(a) : prefix(a) === kind.slice(1))) && (!q || (a.name + ' @' + a.tag).toLowerCase().includes(q))), picked = () => rowsOf().map(r => r.a).filter(a => sel.has(a));
+  const selSync = () => {
+    const s = rowsOf().length, n = picked().length, c = $('#aAll'); c.checked = n > 0 && n === s; c.indeterminate = n > 0 && n < s; c.disabled = !s; $('#aSel').textContent = n ? (n === 1 ? '1 selezionato' : `${n} selezionati`) : `Seleziona tutti (${s})`;
+    $('#aDel').disabled = $('#aRep').disabled = $('#aRepGo').disabled = !n; $('#aDel').textContent = n ? `Elimina ${n} asset` : 'Elimina'; if (!n) repOpen(false);
+  };
+  const repOpen = on => { $('#aRepF').hidden = !on; $('#aRep').ariaExpanded = on; if (on) $('#aFind').focus(); };
+  const filters = () => {
+    const N = new Map(); let free = 0; for (const a of p.assets) { N.set(prefix(a), (N.get(prefix(a)) || 0) + 1); if (!uses.get(a)) free++; } if (kind[0] === '=' && !N.has(kind.slice(1))) kind = '*';
+    $('#aKind').innerHTML = [['*', `Tutti (${p.assets.length})`], ['-', `Non usati (${free})`], ...[...N].sort((a, b) => b[1] - a[1]).map(([k, n]) => ['=' + k, `${k ? k + '_' : 'Senza prefisso'} (${n})`])].map(([v, t]) => `<option value="${v}" ${v === kind ? 'selected' : ''}>${t}</option>`).join('');
+  };
   const list = () => {
-    const rows = p.assets.map((a, i) => ({ a, i })).filter(({ a }) => !q || (a.name + ' @' + a.tag).toLowerCase().includes(q)); $('#aQ').hidden = p.assets.length < 6 && !q;
-    count(); $('#aList').innerHTML = rows.slice(0, MAX).map(({ a, i }) => { const n = uses.get(a) || 0; return `<div class="arow"><input type="text" data-an="${i}" value="${esc(a.name)}" title="${esc(a.name)}" aria-label="Nome completo"><div class="pre"><i>@</i><input type="text" data-at="${i}" value="${esc(a.tag)}" aria-label="Tag"></div><span class="meta">${n === 1 ? '1 uso' : n + ' usi'}</span><button class="ib" data-ad="${i}" title="Rimuovi dalla libreria" aria-label="Rimuovi ${esc(a.name)}">${icon('x', 13)}</button></div>`; }).join('') || `<p class="empty">${q ? 'Nessun asset trovato.' : 'La libreria è vuota.'}</p>`; $('#aList').insertAdjacentHTML('beforeend', more(rows.length));
+    count(); filters(); const rows = rowsOf(); $('#aFil').hidden = p.assets.length < 6 && !q && kind === '*'; $('#aBar').hidden = !p.assets.length; selSync(); $('#aList').innerHTML = rows.slice(0, MAX).map(({ a, i }) => { const n = uses.get(a) || 0; return `<div class="arow"><input type="checkbox" data-as="${i}" ${sel.has(a) ? 'checked' : ''} aria-label="Seleziona ${esc(a.name)}"><input type="text" data-an="${i}" value="${esc(a.name)}" title="${esc(a.name)}" aria-label="Nome completo"><div class="pre"><i>@</i><input type="text" data-at="${i}" value="${esc(a.tag)}" aria-label="Tag"></div><span class="meta">${n === 1 ? '1 uso' : n + ' usi'}</span><button class="ib" data-ad="${i}" title="Rimuovi dalla libreria" aria-label="Rimuovi ${esc(a.name)}">${icon('x', 13)}</button></div>`; }).join('') || `<p class="empty">${p.assets.length ? 'Nessun asset trovato.' : 'La libreria è vuota.'}</p>`; $('#aList').insertAdjacentHTML('beforeend', more(rows.length));
   };
   /* Importazione da Unreal: prima si sceglie che cosa tenere, poi i nomi entrano in libreria. Si importano le voci spuntate tra quelle filtrate. */
   const shown = () => imp.items.filter(a => (imp.kind === '*' || uePrefix(a) === imp.kind) && (!imp.q || a.path.toLowerCase().includes(imp.q))), chosen = () => shown().filter(a => !imp.off.has(a));
@@ -677,10 +687,14 @@ function assetsDialog(tag) {
     }
     if (dlg.open && $('#ueFile')) impOpen(paths, bad);
   };
-  const save = s => { commit(); list(); $('#aMsg').textContent = s; };
+  const save = (s, undo) => { relinkEnemies(p); commit(); list(); $('#aMsg').textContent = s; if (undo) $('#aMsg').insertAdjacentHTML('beforeend', '<button class="soft" id="aUndo">Annulla</button>'); };
+  const remove = L => { const n = L.filter(a => uses.get(a)).length, one = L.length === 1; removeAssets(p, L); L.forEach(a => sel.delete(a)); save((one ? `“${L[0].name}” rimosso` : `${L.length} asset rimossi`) + (n ? ': nelle annotazioni resta il nome completo.' : '.'), true); };
+  const showAll = () => { q = $('#aQ').value = ''; kind = '*'; };
   dlg.oninput = e => { if (e.target.id === 'aQ') { q = e.target.value.trim().toLowerCase(); list(); } if (e.target.id === 'ueQ') { imp.q = e.target.value.trim().toLowerCase(); impList(); } };
   dlg.onchange = e => {
-    const t = e.target; if (t.id === 'ueFile' || t.id === 'ueDir') return readUnreal(t); if (t.id === 'ueKind') { imp.kind = t.value; return impList(); }
+    const t = e.target; if (t.id === 'aKind') { kind = t.value; return list(); } if (t.id === 'aRepK') return;
+    if (t.id === 'aAll') { for (const { a } of rowsOf()) t.checked ? sel.add(a) : sel.delete(a); return list(); } if (t.dataset.as) { const a = p.assets[+t.dataset.as]; t.checked ? sel.add(a) : sel.delete(a); return selSync(); }
+    if (t.id === 'ueFile' || t.id === 'ueDir') return readUnreal(t); if (t.id === 'ueKind') { imp.kind = t.value; return impList(); }
     if (t.id === 'ueAll') { for (const a of shown()) t.checked ? imp.off.delete(a) : imp.off.add(a); return impList(); } if (t.dataset.ue) { const a = imp.items[+t.dataset.ue]; t.checked ? imp.off.delete(a) : imp.off.add(a); return impSync(); }
     const i = e.target, d = i.dataset, v = i.value.trim(), a = p.assets[d.an ?? d.at]; if (!a) return;
     if (d.an) { const nm = v.replace(/\s+/g, ' '); if (!nm || p.assets.some(x => x !== a && x.name === nm)) { i.value = a.name; $('#aMsg').textContent = nm ? 'Esiste già un asset con questo nome.' : 'Il nome completo non può essere vuoto.'; return; } a.name = nm; i.value = nm; }
@@ -690,10 +704,15 @@ function assetsDialog(tag) {
   dlg.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'ueF') $('#ueFile').click(); if (b.id === 'ueD') $('#ueDir').click(); if (b.id === 'ueNo') impClose('');
-    if (b.id === 'ueGo') { const n = addAssets(p, chosen()).length; q = $('#aQ').value = ''; impClose(n === 1 ? '1 asset importato da Unreal.' : `${n} asset importati da Unreal.`); }
-    if (b.id === 'aAdd') { const n = p.assets.length; addAssets(p, $('#aNew').value.split('\n').map(name => ({ name }))); const k = p.assets.length - n; if (k) { $('#aNew').value = ''; q = $('#aQ').value = ''; } save(k ? (k === 1 ? '1 asset aggiunto.' : `${k} asset aggiunti.`) : 'Nessun nuovo asset da aggiungere.'); $('#aNew').focus(); }
-    /* Il tag rimosso lascia il posto al nome completo: nessuna annotazione perde informazioni. */
-    if (b.dataset.ad) { const a = p.assets[+b.dataset.ad], n = uses.get(a) || 0; retag(p, x => x === a.tag ? a.name : null); p.assets.splice(p.assets.indexOf(a), 1); save(n ? `“${a.name}” rimosso: nelle annotazioni resta il nome completo.` : `“${a.name}” rimosso.`); }
+    if (b.id === 'ueGo') { const n = addAssets(p, chosen()).length; showAll(); impClose(n === 1 ? '1 asset importato da Unreal.' : `${n} asset importati da Unreal.`); }
+    if (b.id === 'aAdd') { const n = p.assets.length; addAssets(p, $('#aNew').value.split('\n').map(name => ({ name }))); const k = p.assets.length - n; if (k) { $('#aNew').value = ''; showAll(); } save(k ? (k === 1 ? '1 asset aggiunto.' : `${k} asset aggiunti.`) : 'Nessun nuovo asset da aggiungere.'); $('#aNew').focus(); }
+    if (b.dataset.ad) remove([p.assets[+b.dataset.ad]]); if (b.id === 'aDel') remove(picked()); if (b.id === 'aRep') repOpen($('#aRepF').hidden);
+    /* Annullare sostituisce la mappa con la versione precedente: la finestra riparte da quella. */
+    if (b.id === 'aUndo') { travel(-1); p = P(); sel.clear(); list(); $('#aMsg').textContent = 'Modifica annullata.'; }
+    if (b.id === 'aRepGo') {
+      const f = $('#aFind').value, k = $('#aRepK').value, r = replaceInAssets(p, picked(), k, k === 'tag' ? f.toLowerCase() : f, $('#aTo').value), skip = r.skipped ? ` ${r.skipped} lasciati com’erano: il risultato è vuoto o già usato.` : '';
+      if (!f) { $('#aMsg').textContent = 'Scrivi il testo da trovare.'; return $('#aFind').focus(); } save((r.done ? (r.done === 1 ? '1 asset aggiornato.' : `${r.done} asset aggiornati.`) : 'Nessun asset aggiornato.') + (skip || (r.done ? '' : ' Il testo non compare tra quelli selezionati.')), r.done > 0);
+    }
   };
   dlg.onclose = () => { dlg.oninput = dlg.onchange = dlg.onclick = dlg.onclose = null; changed(); };
   if (tag && p.assets.findIndex(a => a.tag === tag) >= MAX) q = $('#aQ').value = tag;

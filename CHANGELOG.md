@@ -1,5 +1,9 @@
 # Novità
 
+## Prossima versione
+
+- Asset di gioco gestibili in gruppo: filtri, selezione multipla, eliminazione e sostituzione del testo in nomi e tag
+
 ## 1.1.0
 
 - Corridoi che si diramano da un vertice, con un clic, e angoli curvi con raggio regolabile

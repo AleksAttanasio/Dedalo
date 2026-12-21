@@ -103,6 +103,13 @@ Nella stessa finestra puoi importare i nomi da un progetto di Unreal Engine:
 
 Prima di importare puoi filtrare per prefisso, per esempio solo `BP_`, e togliere la spunta a ciò che non serve. Dedalo legge soltanto i nomi: modelli e texture restano nel progetto. Se due asset in cartelle diverse hanno lo stesso nome, in libreria entra il percorso completo.
 
+Per gestire più asset insieme, spunta quelli che ti interessano o usa **Seleziona tutti**. Il filtro mostra un solo prefisso oppure gli asset **Non usati**; le azioni valgono per gli asset spuntati tra quelli filtrati:
+
+- **Elimina** li toglie dalla libreria. Nelle annotazioni resta il nome completo, e se reimporti un asset i nemici che lo usavano tornano collegati.
+- **Sostituisci testo** cambia una parte del nome o del tag, per esempio `SM_Old_` in `SM_`.
+
+Dopo ogni azione di gruppo puoi scegliere **Annulla**.
+
 ### Asset dei nemici
 
 Ogni nemico può avere un asset: nel pannello della stanza usa il campo **Asset del nemico** sotto la voce, per un punto Nemico o Boss il campo **Asset**. L'elenco mostra la libreria e si filtra mentre scrivi. Il segnaposto porta con sé l'asset quando colloca il nemico sulla mappa.
