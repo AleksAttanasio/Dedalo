@@ -31,6 +31,7 @@ Nell'app le trovi in **Scorciatoie**, in basso a sinistra, o premendo `?`.
 | Salva file | `⌘S` | `Ctrl+S` |
 | Apri file | `⌘O` | `Ctrl+O` |
 | Esporta | `⌘E` | `Ctrl+E` |
+| Impostazioni | `⌘,` | `Ctrl+,` |
 
 Sulle tastiere Windows italiane `[` e `]` richiedono AltGr e la scorciatoia non funziona: usa il menu del tasto destro.
 

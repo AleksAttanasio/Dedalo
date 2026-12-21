@@ -27,7 +27,7 @@ Al primo avvio il sistema chiede una conferma, perché l'app non è firmata con 
 
 ![Vista esplosa di una mappa a tre livelli](docs/immagini/esploso.png)
 
-L'app funziona senza connessione e le mappe restano sul tuo computer.
+L'interfaccia è in italiano e in inglese. L'app funziona senza connessione e le mappe restano sul tuo computer.
 
 ## Documentazione
 

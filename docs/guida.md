@@ -137,3 +137,7 @@ cripta-di-san-vito/
 Prima di esportare scegli livelli, tema (Scuro, Blueprint o Carta), risoluzione e contenuti. **Solo questa immagine** salva il PNG dell'anteprima.
 
 ![Finestra di esportazione](immagini/esporta.png)
+
+## Cambiare lingua
+
+In **Impostazioni**, in basso a sinistra, scegli tra italiano e inglese. **Automatica** segue la lingua del sistema, e usa l'inglese se non è tra quelle disponibili. Cambiano l'interfaccia, i nomi proposti per i nuovi oggetti e i documenti esportati. I nomi e i testi già scritti nelle mappe restano come sono.

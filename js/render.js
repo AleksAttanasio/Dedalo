@@ -6,6 +6,7 @@ const THEMES = {
   blueprint: { label: 'Blueprint', bg: '#0f2f57', grid: 'rgba(190,220,255,.1)', major: 'rgba(190,220,255,.2)', floor: '#1d4677', corridor: '#183d6a', wall: '#e6f1ff', side: '#7fa3cf', ink: '#ffffff', dim: '#b8d0ec', stair: '#9dbde2', stairInk: '#0f2f57', plate: 'rgba(200,225,255,.05)', plateLine: 'rgba(200,225,255,.35)', axisX: '#ff8d8d', axisY: '#8ce0b0' },
   paper: { label: 'Carta', bg: '#ffffff', grid: 'rgba(0,0,0,.08)', major: 'rgba(0,0,0,.16)', floor: '#e6e6ea', corridor: '#f1f1f4', wall: '#1b1b20', side: '#6c6c76', ink: '#111114', dim: '#5b5b65', stair: '#c6c6ce', stairInk: '#1b1b20', plate: 'rgba(0,0,0,.03)', plateLine: 'rgba(0,0,0,.28)', axisX: '#d6353b', axisY: '#1f9a50' }
 };
+for (const T of Object.values(THEMES)) localized(T, ['label']);
 const ACCENT = '#8f5cff', FONT = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const lum = hex => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * .299 + (n >> 8 & 255) * .587 + (n & 255) * .114) / 255; };
 const inkOn = hex => lum(hex) > .55 ? '#111114' : '#ffffff';

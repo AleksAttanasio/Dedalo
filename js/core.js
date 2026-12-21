@@ -6,10 +6,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const round = (v, d = 2) => { const k = 10 ** d; return Math.round(v * k) / k || 0; };
-const num = v => String(round(v)).replace('.', ',');
+const num = v => String(round(v)).replace('.', DECIMAL());
 /* Le scorciatoie sono scritte con i simboli del Mac: altrove diventano Ctrl, Alt, Maiusc e Canc. */
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform), KEYNAMES = { '⌘': 'Ctrl', '⌥': 'Alt', '⇧': 'Maiusc' };
-const keys = s => MAC ? s : s.replace('⇧⌘', '⌘⇧').replace(/[⌘⌥⇧](?! )/g, k => KEYNAMES[k] + '+').replace(/[⌘⌥⇧]/g, k => KEYNAMES[k]).replace('⌫', 'Canc');
+const keys = s => MAC ? s : s.replace('⇧⌘', '⌘⇧').replace(/[⌘⌥⇧](?! )/g, k => tr(KEYNAMES[k]) + '+').replace(/[⌘⌥⇧]/g, k => tr(KEYNAMES[k])).replace('⌫', tr('Canc'));
 
 /* ---------- Icone (griglia 24, solo tratto) ---------- */
 const ICONS = {
@@ -59,6 +59,7 @@ const ICONS = {
   nodes: 'M5 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM19 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM7 5.2l10 1.5M18 9l-5 8.2M6 7l5 10',
   repeat: 'M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3',
   fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1',
+  sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
   flip: 'M12 3v18M9 7L3 17h6zM15 7l6 10h-6z',
   cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9'
 };
@@ -123,10 +124,14 @@ const typeName = e => isGround(e) ? groundKind(e).label : isOpening(e) || e.type
 const SETTINGS_LIST = ['Atrio', 'Armeria', 'Biblioteca', 'Caverna', 'Cripta', 'Cucina', 'Dormitorio', 'Esterno', 'Foresta', 'Giardino', 'Hangar', 'Laboratorio', 'Magazzino', 'Mensa', 'Miniera', 'Prigione', 'Rovine', 'Sala del trono', 'Santuario', 'Sala macchine', 'Ufficio'];
 const SWATCHES = ['#55565e', '#6b5f55', '#7a4a45', '#76623a', '#4e6a4a', '#3f6a6a', '#456087', '#5b5089', '#7a4c74'];
 
+/* Le etichette dei cataloghi seguono la lingua scelta. */
+for (const C of [SHAPES, MARKERS, STAIRS, AREAS, PATHS]) Object.values(C).forEach(o => localized(o, ['label', 'plural']));
+for (const C of [DOORS, TYPES]) localized(C, Object.keys(C));
+
 const newAnn = () => ({ setting: '', desc: '', enemies: [], items: [], events: [], tags: '', fields: [] });
 const newLevel = name => ({ id: uid(), name, visible: true, locked: false, opacity: 1, height: 3, desc: '' });
 const newProject = name => ({
-  format: 'dedalo', version: 1, id: uid(), name, levels: [newLevel('Piano terra')], els: [], assets: [],
+  format: 'dedalo', version: 1, id: uid(), name, levels: [newLevel(tr`Piano terra`)], els: [], assets: [],
   settings: { theme: 'dark', wall: .25, metres: 1, ghost: .35, grid: true, names: true, labels: false, markers: true, carry: true }
 });
 
@@ -232,19 +237,19 @@ function parseUnreal(text, ext) {
 /* Nomi da mettere in libreria: il nome breve, o il percorso intero quando due asset in cartelle diverse si chiamano allo stesso modo. */
 function ueAssets(paths) {
   const by = new Map(); for (const p of new Set(paths)) { const n = p.startsWith('/') || /^[^\s]+\/[^\s]+$/.test(p) ? p.split('/').at(-1) : p; by.set(n, [...by.get(n) || [], p]); }
-  return [...by].flatMap(([n, ps]) => ps.length > 1 ? ps.map(p => ({ name: p, path: p, short: n })) : [{ name: n, path: ps[0], short: n }]).sort((a, b) => a.short.localeCompare(b.short, 'it', { numeric: true }) || a.path.localeCompare(b.path));
+  return [...by].flatMap(([n, ps]) => ps.length > 1 ? ps.map(p => ({ name: p, path: p, short: n })) : [{ name: n, path: ps[0], short: n }]).sort((a, b) => a.short.localeCompare(b.short, LANG, { numeric: true }) || a.path.localeCompare(b.path));
 }
 const uePrefix = a => /^([A-Z]{1,4})_./.exec(a.short)?.[1] || '';
 
 /* Accetta un file esterno: controlla la struttura e completa i campi mancanti. */
 function sanitizeProject(d) {
-  if (!d || d.format !== 'dedalo' || !Array.isArray(d.levels) || !d.levels.length || !Array.isArray(d.els)) throw new Error('Il file non è una mappa di Dedalo.');
-  const base = newProject(String(d.name || 'Mappa importata'));
+  if (!d || d.format !== 'dedalo' || !Array.isArray(d.levels) || !d.levels.length || !Array.isArray(d.els)) throw new Error(tr`Il file non è una mappa di Dedalo.`);
+  const base = newProject(String(d.name || tr`Mappa importata`));
   const S = { ...base.settings, ...d.settings }, fin = (v, f) => Number.isFinite(+v) && v !== null && v !== '' ? +v : f;
   if (!THEMES[S.theme]) S.theme = 'dark';
   S.wall = clamp(fin(S.wall, .25), .05, 1); S.metres = clamp(fin(S.metres, 1), .01, 1000); S.ghost = clamp(fin(S.ghost, .35), 0, 1);
   const p = { ...base, id: String(d.id || base.id).replace(/[^\w-]/g, ''), settings: S };
-  p.levels = d.levels.map(l => { const n = { ...newLevel('Livello'), ...l }; n.id = String(n.id); n.name = String(n.name); n.opacity = clamp(fin(n.opacity, 1), .1, 1); n.height = clamp(fin(n.height, 3), .5, 100); return n; });
+  p.levels = d.levels.map(l => { const n = { ...newLevel(tr`Livello`), ...l }; n.id = String(n.id); n.name = String(n.name); n.opacity = clamp(fin(n.opacity, 1), .1, 1); n.height = clamp(fin(n.height, 3), .5, 100); return n; });
   /* Le mappe create prima degli asset non hanno la libreria: parte vuota e i loro testi restano intatti. */
   addAssets(p, (Array.isArray(d.assets) ? d.assets : []).filter(a => a && typeof a.name === 'string'));
   for (const l of p.levels) delete l.assets;
@@ -512,38 +517,38 @@ const sizeLabel = (p, w, h) => { const k = p.settings.metres; return `${num(w * 
 
 /* ---------- Mappa di esempio ---------- */
 function demoProject() {
-  const p = newProject('Cripta di San Vito'), [g] = p.levels; g.name = 'Cappella';
-  const c1 = newLevel('Cripta'), c2 = newLevel('Caverne'); p.levels = [c2, c1, g];
+  const p = newProject(tr`Cripta di San Vito`), [g] = p.levels; g.name = tr`Cappella`;
+  const c1 = newLevel(tr`Cripta`), c2 = newLevel(tr`Caverne`); p.levels = [c2, c1, g];
   const add = (type, level, name, o, ann) => { const e = { id: uid(), type, level: level.id, name, color: null, rot: 0, ...o, ann: { ...newAnn(), ...ann } }; p.els.push(e); return e; };
   const row = (name, qty, note = '') => ({ name, qty, note });
-  add('room', g, 'Navata', { shape: 'rect', x: -5, y: -8, w: 10, h: 14, color: '#55565e' }, { setting: 'Santuario', desc: 'Panche rovesciate e vetrate infrante. La luce della luna indica l’altare.', enemies: [row('Accolito', 3, 'pattugliano in cerchio')], items: [row('Candela benedetta', 2)], tags: 'introduzione, stealth' });
-  add('room', g, 'Abside', { shape: 'semi', x: -4, y: -13, w: 8, h: 5, color: '#5b5089' }, { setting: 'Santuario', desc: 'Dietro l’altare si apre la scala per la cripta.' });
-  add('room', g, 'Sagrestia', { shape: 'square', x: 9, y: -6, w: 6, h: 6, color: '#6b5f55' }, { setting: 'Magazzino', items: [row('Chiave della cripta', 1, 'nel cassetto della scrivania')] });
-  add('room', g, 'Campanile', { shape: 'oct', x: -14, y: -5, w: 6, h: 6 }, { setting: 'Rovine', desc: 'Punto panoramico, scorciatoia sbloccabile.' });
-  add('corridor', g, 'Passaggio est', { pts: [[5, -3], [9, -3]], w: 2 });
-  add('corridor', g, 'Passaggio ovest', { pts: [[-8, -2], [-5, -2]], w: 2 });
-  add('door', g, 'Portone', { kind: 'double', x: 0, y: 6, w: 2.5 }); add('door', g, 'Varco absidale', { kind: 'open', x: 0, y: -8, w: 3 });
-  add('marker', g, 'Ingresso', { kind: 'start', x: 0, y: 4 }); add('marker', g, 'Altare', { kind: 'checkpoint', x: -2.5, y: -10 });
-  add('marker', g, 'Accolito', { kind: 'enemy', x: -3, y: -5 }); add('marker', g, 'Accolito capo', { kind: 'enemy', x: 3, y: 1 });
-  add('marker', g, 'Chiave della cripta', { kind: 'key', x: 13, y: -1.5 }); add('marker', g, 'Campana', { kind: 'interact', x: -11, y: -4 });
-  add('room', c1, 'Ossario', { shape: 'circle', x: -4, y: -14, w: 8, h: 8, color: '#6b5f55' }, { setting: 'Cripta', desc: 'Teschi impilati fino al soffitto.', enemies: [row('Scheletro', 4, 'si rialzano dopo 20 secondi')] });
-  add('room', c1, 'Sala dei sarcofagi', { shape: 'cross', x: -6, y: -2, w: 12, h: 10, color: '#456087' }, { setting: 'Cripta', desc: 'Quattro sarcofagi, uno è vuoto e nasconde una leva.', enemies: [row('Cavaliere caduto', 1, 'miniboss')], events: [row('Leva del sarcofago', 1, 'apre il passaggio segreto')], tags: 'puzzle, combattimento' });
-  add('room', c1, 'Cappella murata', { shape: 'hex', x: 10, y: 0, w: 7, h: 6, color: '#7a4c74' }, { setting: 'Santuario', items: [row('Reliquiario', 1, 'raro')] });
-  add('corridor', c1, 'Galleria', { pts: [[0, -6], [0, -2]], w: 2 }); add('corridor', c1, 'Cunicolo', { pts: [[6, 3], [10, 3]], w: 1.5 });
-  add('door', c1, 'Passaggio segreto', { kind: 'secret', x: 6, y: 3, w: 1.5, rot: 90 });
-  add('marker', c1, 'Cavaliere caduto', { kind: 'boss', x: 0, y: 5.5 }); add('marker', c1, 'Leva', { kind: 'interact', x: -4.5, y: 3 });
-  add('marker', c1, 'Reliquiario', { kind: 'item', x: 14.5, y: 1.5 }); add('marker', c1, 'Lame a scatto', { kind: 'trap', x: 0, y: -4 });
-  const cave = add('room', c2, 'Lago sotterraneo', { shape: 'free', smooth: true, x: 0, y: 0, w: 1, h: 1, pts: [], color: '#3f6a6a' }, { setting: 'Caverna', desc: 'Acqua bassa, rallenta il movimento. Eco costante.', enemies: [row('Larva cieca', 6)] });
+  add('room', g, tr`Navata`, { shape: 'rect', x: -5, y: -8, w: 10, h: 14, color: '#55565e' }, { setting: tr`Santuario`, desc: tr`Panche rovesciate e vetrate infrante. La luce della luna indica l’altare.`, enemies: [row(tr`Accolito`, 3, tr`pattugliano in cerchio`)], items: [row(tr`Candela benedetta`, 2)], tags: tr`introduzione, stealth` });
+  add('room', g, tr`Abside`, { shape: 'semi', x: -4, y: -13, w: 8, h: 5, color: '#5b5089' }, { setting: tr`Santuario`, desc: tr`Dietro l’altare si apre la scala per la cripta.` });
+  add('room', g, tr`Sagrestia`, { shape: 'square', x: 9, y: -6, w: 6, h: 6, color: '#6b5f55' }, { setting: tr`Magazzino`, items: [row(tr`Chiave della cripta`, 1, tr`nel cassetto della scrivania`)] });
+  add('room', g, tr`Campanile`, { shape: 'oct', x: -14, y: -5, w: 6, h: 6 }, { setting: tr`Rovine`, desc: tr`Punto panoramico, scorciatoia sbloccabile.` });
+  add('corridor', g, tr`Passaggio est`, { pts: [[5, -3], [9, -3]], w: 2 });
+  add('corridor', g, tr`Passaggio ovest`, { pts: [[-8, -2], [-5, -2]], w: 2 });
+  add('door', g, tr`Portone`, { kind: 'double', x: 0, y: 6, w: 2.5 }); add('door', g, tr`Varco absidale`, { kind: 'open', x: 0, y: -8, w: 3 });
+  add('marker', g, tr`Ingresso`, { kind: 'start', x: 0, y: 4 }); add('marker', g, tr`Altare`, { kind: 'checkpoint', x: -2.5, y: -10 });
+  add('marker', g, tr`Accolito`, { kind: 'enemy', x: -3, y: -5 }); add('marker', g, tr`Accolito capo`, { kind: 'enemy', x: 3, y: 1 });
+  add('marker', g, tr`Chiave della cripta`, { kind: 'key', x: 13, y: -1.5 }); add('marker', g, tr`Campana`, { kind: 'interact', x: -11, y: -4 });
+  add('room', c1, tr`Ossario`, { shape: 'circle', x: -4, y: -14, w: 8, h: 8, color: '#6b5f55' }, { setting: tr`Cripta`, desc: tr`Teschi impilati fino al soffitto.`, enemies: [row(tr`Scheletro`, 4, tr`si rialzano dopo 20 secondi`)] });
+  add('room', c1, tr`Sala dei sarcofagi`, { shape: 'cross', x: -6, y: -2, w: 12, h: 10, color: '#456087' }, { setting: tr`Cripta`, desc: tr`Quattro sarcofagi, uno è vuoto e nasconde una leva.`, enemies: [row(tr`Cavaliere caduto`, 1, tr`miniboss`)], events: [row(tr`Leva del sarcofago`, 1, tr`apre il passaggio segreto`)], tags: tr`puzzle, combattimento` });
+  add('room', c1, tr`Cappella murata`, { shape: 'hex', x: 10, y: 0, w: 7, h: 6, color: '#7a4c74' }, { setting: tr`Santuario`, items: [row(tr`Reliquiario`, 1, tr`raro`)] });
+  add('corridor', c1, tr`Galleria`, { pts: [[0, -6], [0, -2]], w: 2 }); add('corridor', c1, tr`Cunicolo`, { pts: [[6, 3], [10, 3]], w: 1.5 });
+  add('door', c1, tr`Passaggio segreto`, { kind: 'secret', x: 6, y: 3, w: 1.5, rot: 90 });
+  add('marker', c1, tr`Cavaliere caduto`, { kind: 'boss', x: 0, y: 5.5 }); add('marker', c1, tr`Leva`, { kind: 'interact', x: -4.5, y: 3 });
+  add('marker', c1, tr`Reliquiario`, { kind: 'item', x: 14.5, y: 1.5 }); add('marker', c1, tr`Lame a scatto`, { kind: 'trap', x: 0, y: -4 });
+  const cave = add('room', c2, tr`Lago sotterraneo`, { shape: 'free', smooth: true, x: 0, y: 0, w: 1, h: 1, pts: [], color: '#3f6a6a' }, { setting: tr`Caverna`, desc: tr`Acqua bassa, rallenta il movimento. Eco costante.`, enemies: [row(tr`Larva cieca`, 6)] });
   setRoomVerts(cave, [[-10, -6], [-3, -9], [4, -7], [8, -2], [5, 4], [-1, 5], [-4, 9], [-11, 7], [-13, 0]]);
-  const den = add('room', c2, 'Tana', { shape: 'free', smooth: true, x: 0, y: 0, w: 1, h: 1, pts: [], color: '#7a4a45' }, { setting: 'Caverna', enemies: [row('Madre delle larve', 1, 'boss finale')] });
+  const den = add('room', c2, tr`Tana`, { shape: 'free', smooth: true, x: 0, y: 0, w: 1, h: 1, pts: [], color: '#7a4a45' }, { setting: tr`Caverna`, enemies: [row(tr`Madre delle larve`, 1, tr`boss finale`)] });
   setRoomVerts(den, [[14, -4], [19, -6], [23, -2], [21, 4], [15, 4]]);
-  add('corridor', c2, 'Fenditura', { pts: [[7, -1], [14, -1]], w: 1.5 });
-  add('marker', c2, 'Madre delle larve', { kind: 'boss', x: 20.5, y: 1.5 }); add('marker', c2, 'Riva', { kind: 'checkpoint', x: -10, y: 4 }); add('marker', c2, 'Sbocco', { kind: 'exit', x: 20.5, y: -3.5 }); add('marker', c2, 'Relitto', { kind: 'poi', x: -6, y: -4 });
-  const pool = add('area', c2, 'Acqua bassa', { kind: 'water', shape: 'free', smooth: true, pts: [] }, { desc: 'Profonda 40 cm, rallenta il movimento.' });
+  add('corridor', c2, tr`Fenditura`, { pts: [[7, -1], [14, -1]], w: 1.5 });
+  add('marker', c2, tr`Madre delle larve`, { kind: 'boss', x: 20.5, y: 1.5 }); add('marker', c2, tr`Riva`, { kind: 'checkpoint', x: -10, y: 4 }); add('marker', c2, tr`Sbocco`, { kind: 'exit', x: 20.5, y: -3.5 }); add('marker', c2, tr`Relitto`, { kind: 'poi', x: -6, y: -4 });
+  const pool = add('area', c2, tr`Acqua bassa`, { kind: 'water', shape: 'free', smooth: true, pts: [] }, { desc: tr`Profonda 40 cm, rallenta il movimento.` });
   setRoomVerts(pool, [[-8, -3], [-3, -5], [3, -3], [3.5, .5], [0, 2], [-4, 3.5], [-8.5, 2.5]]);
-  add('path', g, 'Strada del sagrato', { kind: 'road', smooth: true, w: 2, pts: [[0, 6], [0, 9], [-4, 11], [-11, 11]] });
-  add('path', c2, 'Sentiero della riva', { kind: 'trail', smooth: true, w: .7, pts: [[13.5, -1], [7, -1], [5.5, 1.5], [1.5, 3.4], [-2.2, 4.4], [-5, 6.5], [-9, 5.5]] });
-  add('stair', g, 'Scala dell’abside', { kind: 'stairs', w: 2, a: { level: g.id, x: 1.5, y: -8.8 }, b: { level: c1.id, x: 1.5, y: -12 } });
-  add('stair', c1, 'Pozzo', { kind: 'spiral', w: 2, a: { level: c1.id, x: -2.5, y: -8.5 }, b: { level: c2.id, x: -2.5, y: -6 } });
+  add('path', g, tr`Strada del sagrato`, { kind: 'road', smooth: true, w: 2, pts: [[0, 6], [0, 9], [-4, 11], [-11, 11]] });
+  add('path', c2, tr`Sentiero della riva`, { kind: 'trail', smooth: true, w: .7, pts: [[13.5, -1], [7, -1], [5.5, 1.5], [1.5, 3.4], [-2.2, 4.4], [-5, 6.5], [-9, 5.5]] });
+  add('stair', g, tr`Scala dell’abside`, { kind: 'stairs', w: 2, a: { level: g.id, x: 1.5, y: -8.8 }, b: { level: c1.id, x: 1.5, y: -12 } });
+  add('stair', c1, tr`Pozzo`, { kind: 'spiral', w: 2, a: { level: c1.id, x: -2.5, y: -8.5 }, b: { level: c2.id, x: -2.5, y: -6 } });
   return p;
 }

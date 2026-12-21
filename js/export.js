@@ -1,7 +1,7 @@
 'use strict';
 /* Esportazione: immagini PNG, annotazioni Markdown, dati riapribili, tutto in uno ZIP senza compressione. */
 
-const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'senza-nome';
+const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || tr('senza-nome');
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ n >>> 1 : n >>> 1; return n; });
 const crc32 = b => { let c = -1; for (const x of b) c = CRC[(c ^ x) & 255] ^ c >>> 8; return (c ^ -1) >>> 0; };
 /* files: [{name, data: string|Uint8Array}] */
@@ -46,7 +46,7 @@ function exportCanvas(p, lid, o) {
   c.drawImage(map, 0, Math.round(head * S)); c.setTransform(S, 0, 0, S, 0, 0);
   if (o.legend) {
     const l = p.levels.find(l => l.id === lid), i = levelIndex(p, lid); c.textBaseline = 'alphabetic';
-    c.fillStyle = T.ink; c.font = `700 22px ${FONT}`; c.fillText(iso ? 'Vista esplosa' : `${i + 1}  ${l.name}`, 32, 42, W - 64); c.fillStyle = T.dim; c.font = `500 13px ${FONT}`; c.fillText(p.name, 32, 62, W - 64);
+    c.fillStyle = T.ink; c.font = `700 22px ${FONT}`; c.fillText(iso ? tr`Vista esplosa` : `${i + 1}  ${l.name}`, 32, 42, W - 64); c.fillStyle = T.dim; c.font = `500 13px ${FONT}`; c.fillText(p.name, 32, 62, W - 64);
     c.textBaseline = 'middle'; let y = head + H + 16;
     if (keysOf.length) for (const r of rows) { for (const [k, x] of r) { k.type === 'marker' ? drawMarker(c, k, x + 9, y, 10, T) : groundKey(c, k, x, y, T, S); c.font = `500 13px ${FONT}`; c.textAlign = 'left'; c.fillStyle = T.ink; c.fillText(keyName(k), x + 26, y + .5); } y += 30; }
     if (!iso) { const w = 5 * cam.zoom; c.strokeStyle = T.ink; c.lineWidth = 1.5; trace(c, [[32, y - 3], [32, y + 4], [32 + w, y + 4], [32 + w, y - 3]]); c.stroke(); c.fillStyle = T.dim; c.font = `500 12px ${FONT}`; c.fillText(`${num(5 * p.settings.metres)} m`, 42 + w, y + 2); }
@@ -58,7 +58,7 @@ function groundKey(c, k, x, y, T, S) {
   const u = 13, e = k.type === 'area' ? { ...k, id: 'key-' + k.kind, shape: 'rect', x: 0, y: 0, w: 20 / u, h: 18 / u } : { ...k, id: 'key-' + k.kind, w: Math.min(1, PATHS[k.kind].w), pts: [[0, 9 / u], [20 / u, 9 / u]] };
   c.save(); c.setTransform(S * u, 0, 0, S * u, S * (x - 1), S * (y - 9)); c.beginPath(); c.rect(0, 0, 20 / u, 18 / u); c.clip(); paintGround(c, null, null, T, [e]); c.restore();
 }
-const toBytes = cv => new Promise((ok, no) => cv.toBlob(async b => b ? ok(new Uint8Array(await b.arrayBuffer())) : no(new Error('Immagine troppo grande: riduci la risoluzione.')), 'image/png'));
+const toBytes = cv => new Promise((ok, no) => cv.toBlob(async b => b ? ok(new Uint8Array(await b.arrayBuffer())) : no(new Error(tr`Immagine troppo grande: riduci la risoluzione.`)), 'image/png'));
 
 /* ---------- Testi ---------- */
 const assetMd = a => '`' + a.name.replace(/`/g, "'") + '`';
@@ -70,56 +70,56 @@ function projectJson(p) {
 }
 function assetTable(p, lids) {
   if (!p.assets.length) return ''; const C = codes(p), use = new Map(p.assets.map(a => [a, []])), cell = s => s.replace(/\|/g, '\\|');
-  for (const l of p.levels) if (lids.includes(l.id)) for (const a of assetsIn(p, l)) use.get(a).push(`Livello ${l.name}`);
+  for (const l of p.levels) if (lids.includes(l.id)) for (const a of assetsIn(p, l)) use.get(a).push(tr`Livello ${l.name}`);
   for (const e of p.els) if (lids.some(l => onLevel(e, l))) for (const a of assetsIn(p, e)) use.get(a).push((C[e.id] ? C[e.id] + ' ' : '') + e.name);
-  return `## Asset\n\n| Nome completo | Tag | Usato in |\n| --- | --- | --- |\n${p.assets.map(a => `| ${cell(assetMd(a))} | @${a.tag} | ${cell(expandAssets(p, use.get(a).join(', '))) || '—'} |`).join('\n')}\n\n`;
+  return tr`## Asset\n\n| Nome completo | Tag | Usato in |\n| --- | --- | --- |\n${p.assets.map(a => `| ${cell(assetMd(a))} | @${a.tag} | ${cell(expandAssets(p, use.get(a).join(', '))) || '—'} |`).join('\n')}\n\n`;
 }
 /* Il @tag diventa il nome completo con expandAssets, come nei testi. */
 const assetNote = o => o.asset ? ` (${o.asset})` : '';
 const listMd = (t, a) => { const r = a.filter(x => x.name?.trim()); return r.length ? `**${t}**\n\n${r.map(x => `- ${x.qty > 1 ? x.qty + '× ' : ''}${x.name}${assetNote(x)}${x.note ? ` — ${x.note}` : ''}`).join('\n')}\n\n` : ''; };
 /* Un punto su una riga: nota, campi liberi e tag. */
-const markerMd = m => { const a = m.ann, x = [a.desc?.trim().replace(/\n+/g, ' '), ...a.fields.filter(f => f.name?.trim()).map(f => `${f.name}: ${f.note || '—'}`), a.tags && `tag: ${a.tags}`].filter(Boolean); return `- ${MARKERS[m.kind].label}: ${m.name}${assetNote(a)}${x.length ? ` — ${x.join('; ')}` : ''}`; };
-const groundMd = (p, e) => { const b = e.type === 'area' && (e.rot ? e : boundsOf(roomPoly(e))), k = p.settings.metres, d = e.ann.desc?.trim().replace(/\n+/g, ' '); return `- ${typeName(e)}: ${e.name} (${b ? sizeLabel(p, b.w, b.h) : `lunghezza ${num(lineLength(pathLine(e)) * k)} m, larghezza ${num(e.w * k)} m`})${d ? ` — ${d}` : ''}`; };
+const markerMd = m => { const a = m.ann, x = [a.desc?.trim().replace(/\n+/g, ' '), ...a.fields.filter(f => f.name?.trim()).map(f => `${f.name}: ${f.note || '—'}`), a.tags && tr`tag: ${a.tags}`].filter(Boolean); return `- ${MARKERS[m.kind].label}: ${m.name}${assetNote(a)}${x.length ? ` — ${x.join('; ')}` : ''}`; };
+const groundMd = (p, e) => { const b = e.type === 'area' && (e.rot ? e : boundsOf(roomPoly(e))), k = p.settings.metres, d = e.ann.desc?.trim().replace(/\n+/g, ' '); return `- ${typeName(e)}: ${e.name} (${b ? sizeLabel(p, b.w, b.h) : tr`lunghezza ${num(lineLength(pathLine(e)) * k)} m, larghezza ${num(e.w * k)} m`})${d ? ` — ${d}` : ''}`; };
 function elementMd(p, e, h = '###') {
   const a = e.ann, k = p.settings.metres, C = codes(p), code = C[e.id]; let s = `${h} ${code ? code + ' — ' : ''}${e.name}\n\n`;
-  const facts = [['Tipo', e.type === 'room' ? `Stanza ${(SHAPES[e.shape]?.label || 'disegnata a mano').toLowerCase()}` : e.type === 'stair' ? STAIRS[e.kind].label : TYPES[e.type]]];
-  if (e.type === 'room') { const b = e.rot ? e : boundsOf(roomPoly(e)); facts.push(['Dimensioni', sizeLabel(p, b.w, b.h)]); }
-  if (e.type === 'corridor') { facts.push(['Dimensioni', `lunghezza ${num(lineLength(corridorLine(e)) * k)} m, larghezza ${num(e.w * k)} m`]); }
-  if (e.type === 'stair') { const n = q => { const l = p.levels.find(l => l.id === q.level), r = spaceAt(p, q.level, [q.x, q.y]); return l.name + (r ? ` (${C[r.id]} ${r.name})` : ''); }; facts.push(['Inizio', n(e.a)], ['Fine', n(e.b)]); }
-  if (a.setting) facts.push(['Ambientazione', a.setting]);
-  if (a.tags) facts.push(['Tag', a.tags]);
+  const facts = [[tr`Tipo`, e.type === 'room' ? tr`Stanza ${low(SHAPES[e.shape]?.label || tr`disegnata a mano`)}` : e.type === 'stair' ? STAIRS[e.kind].label : TYPES[e.type]]];
+  if (e.type === 'room') { const b = e.rot ? e : boundsOf(roomPoly(e)); facts.push([tr`Dimensioni`, sizeLabel(p, b.w, b.h)]); }
+  if (e.type === 'corridor') { facts.push([tr`Dimensioni`, tr`lunghezza ${num(lineLength(corridorLine(e)) * k)} m, larghezza ${num(e.w * k)} m`]); }
+  if (e.type === 'stair') { const n = q => { const l = p.levels.find(l => l.id === q.level), r = spaceAt(p, q.level, [q.x, q.y]); return l.name + (r ? ` (${C[r.id]} ${r.name})` : ''); }; facts.push([tr`Inizio`, n(e.a)], [tr`Fine`, n(e.b)]); }
+  if (a.setting) facts.push([tr`Ambientazione`, a.setting]);
+  if (a.tags) facts.push([tr`Tag`, a.tags]);
   for (const f of a.fields) if (f.name?.trim()) facts.push([f.name, f.note || '—']);
-  if (e.type === 'room' || e.type === 'corridor') { const c = connections(p, e); if (c.length) facts.push(['Collegamenti', c.map(x => (C[x.el.id] ? C[x.el.id] + ' ' : '') + x.el.name + (['diretto', 'scala'].includes(x.via) ? '' : ` (tramite ${x.via})`)).join(', ')]); const g = groundIn(p, e); if (g.length) facts.push(['Terreno', g.map(x => x.name).join(', ')]); }
+  if (e.type === 'room' || e.type === 'corridor') { const c = connections(p, e); if (c.length) facts.push([tr`Collegamenti`, c.map(x => (C[x.el.id] ? C[x.el.id] + ' ' : '') + x.el.name + (['diretto', 'scala'].includes(x.via) ? '' : tr` (tramite ${x.via})`)).join(', ')]); const g = groundIn(p, e); if (g.length) facts.push([tr`Terreno`, g.map(x => x.name).join(', ')]); }
   s += facts.map(([n, v]) => `- **${n}:** ${v}`).join('\n') + '\n\n';
   if (a.desc) s += a.desc.trim() + '\n\n';
-  s += listMd('Nemici', a.enemies) + listMd('Oggetti', a.items) + listMd('Eventi e interazioni', a.events);
-  if (e.type === 'room' || e.type === 'corridor') { const m = markersIn(p, e); if (m.length) s += `**Punti sulla mappa**\n\n${m.map(markerMd).join('\n')}\n\n`; }
+  s += listMd(tr`Nemici`, a.enemies) + listMd(tr`Oggetti`, a.items) + listMd(tr`Eventi e interazioni`, a.events);
+  if (e.type === 'room' || e.type === 'corridor') { const m = markersIn(p, e); if (m.length) s += tr`**Punti sulla mappa**\n\n${m.map(markerMd).join('\n')}\n\n`; }
   const used = assetsIn(p, e, ...(e.type === 'room' || e.type === 'corridor' ? markersIn(p, e) : [])); s = expandAssets(p, s);
-  if (used.length) s += `**Asset**\n\n${used.map(x => `- ${assetMd(x)}`).join('\n')}\n\n`;
+  if (used.length) s += tr`**Asset**\n\n${used.map(x => `- ${assetMd(x)}`).join('\n')}\n\n`;
   return s;
 }
 function buildMarkdown(p, lids, img) {
   const L = p.levels.filter(l => lids.includes(l.id)), n = t => p.els.filter(e => e.type === t && lids.includes(e.type === 'stair' ? e.a.level : e.level)).length;
-  const X = s => expandAssets(p, s); let s = `# ${p.name}\n\n${L.length} ${L.length === 1 ? 'livello' : 'livelli'}, ${n('room')} stanze, ${n('corridor')} corridoi, ${n('stair')} scale, ${n('marker')} punti.\n\n`;
-  if (img.iso) s += `![Vista esplosa](${img.iso})\n\n`;
+  const X = s => expandAssets(p, s); let s = tr`# ${p.name}\n\n${L.length} ${L.length === 1 ? tr`livello` : tr`livelli`}, ${n('room')} stanze, ${n('corridor')} corridoi, ${n('stair')} scale, ${n('marker')} punti.\n\n`;
+  if (img.iso) s += tr`![Vista esplosa](${img.iso})\n\n`;
   for (const l of L) {
-    s += X(`## Livello ${levelIndex(p, l.id) + 1} — ${l.name}\n\n`); if (l.desc) s += X(l.desc.trim()) + '\n\n'; if (img[l.id]) s += `![${l.name}](${img[l.id]})\n\n`;
-    const C = codes(p), E = p.els.filter(e => e.level === l.id).sort((a, b) => (C[a.id] || '').localeCompare(C[b.id] || '', 'it', { numeric: true })), sp = [...E.filter(e => e.type === 'room'), ...E.filter(e => e.type === 'corridor')];
-    if (!sp.length) s += '_Nessuna stanza su questo livello._\n\n';
+    s += X(tr`## Livello ${levelIndex(p, l.id) + 1} — ${l.name}\n\n`); if (l.desc) s += X(l.desc.trim()) + '\n\n'; if (img[l.id]) s += `![${l.name}](${img[l.id]})\n\n`;
+    const C = codes(p), E = p.els.filter(e => e.level === l.id).sort((a, b) => (C[a.id] || '').localeCompare(C[b.id] || '', LANG, { numeric: true })), sp = [...E.filter(e => e.type === 'room'), ...E.filter(e => e.type === 'corridor')];
+    if (!sp.length) s += tr`_Nessuna stanza su questo livello._\n\n`;
     for (const e of sp) s += elementMd(p, e);
-    const st = p.els.filter(e => e.type === 'stair' && onLevel(e, l.id)); if (st.length) { s += '### Scale e passaggi verticali\n\n'; for (const e of st) s += elementMd(p, e, '####'); }
-    const rest = E.filter(e => e.type === 'marker' && !spaceAt(p, l.id, [e.x, e.y])); if (rest.length) s += X(`### Punti fuori dalle stanze\n\n${rest.map(markerMd).join('\n')}\n\n`);
-    const other = E.filter(e => ['door', 'wall'].includes(e.type) && e.ann.desc); if (other.length) s += X(`### Porte, aperture e muri annotati\n\n${other.map(x => `- ${x.name}: ${x.ann.desc.replace(/\n+/g, ' ')}`).join('\n')}\n\n`);
-    const gr = E.filter(isGround); if (gr.length) s += X(`### Terreno e tracciati\n\n${gr.map(e => groundMd(p, e)).join('\n')}\n\n`);
+    const st = p.els.filter(e => e.type === 'stair' && onLevel(e, l.id)); if (st.length) { s += tr`### Scale e passaggi verticali\n\n`; for (const e of st) s += elementMd(p, e, '####'); }
+    const rest = E.filter(e => e.type === 'marker' && !spaceAt(p, l.id, [e.x, e.y])); if (rest.length) s += X(tr`### Punti fuori dalle stanze\n\n${rest.map(markerMd).join('\n')}\n\n`);
+    const other = E.filter(e => ['door', 'wall'].includes(e.type) && e.ann.desc); if (other.length) s += X(tr`### Porte, aperture e muri annotati\n\n${other.map(x => `- ${x.name}: ${x.ann.desc.replace(/\n+/g, ' ')}`).join('\n')}\n\n`);
+    const gr = E.filter(isGround); if (gr.length) s += X(tr`### Terreno e tracciati\n\n${gr.map(e => groundMd(p, e)).join('\n')}\n\n`);
   }
   s += assetTable(p, lids); return s.trimEnd() + '\n';
 }
 async function buildPackage(p, o, progress = () => {}) {
   const files = [], img = {}, root = slug(p.name) + '/'; let i = 0; const L = p.levels.filter(l => o.levels.includes(l.id)), tot = L.length + (o.iso ? 1 : 0);
-  for (const l of L) { progress(++i, tot); const n = `mappa/${String(levelIndex(p, l.id) + 1).padStart(2, '0')}-${slug(l.name)}.png`; files.push({ name: root + n, data: await toBytes(exportCanvas(p, l.id, o)) }); img[l.id] = n; }
-  if (o.iso) { progress(++i, tot); files.push({ name: root + 'mappa/vista-esplosa.png', data: await toBytes(exportCanvas(p, 'iso', o)) }); img.iso = 'mappa/vista-esplosa.png'; }
-  files.push({ name: root + 'annotazioni.md', data: buildMarkdown(p, o.levels, img) }); const C = codes(p);
-  for (const e of p.els) if ((e.type === 'room' || e.type === 'corridor') && o.levels.includes(e.level)) files.push({ name: `${root}stanze/${C[e.id]}-${slug(e.name)}.md`, data: elementMd(p, e, '#').trimEnd() + '\n' });
+  for (const l of L) { progress(++i, tot); const n = tr`mappa/${String(levelIndex(p, l.id) + 1).padStart(2, '0')}-${slug(l.name)}.png`; files.push({ name: root + n, data: await toBytes(exportCanvas(p, l.id, o)) }); img[l.id] = n; }
+  if (o.iso) { progress(++i, tot); files.push({ name: root + tr`mappa/vista-esplosa.png`, data: await toBytes(exportCanvas(p, 'iso', o)) }); img.iso = tr`mappa/vista-esplosa.png`; }
+  files.push({ name: root + tr`annotazioni.md`, data: buildMarkdown(p, o.levels, img) }); const C = codes(p);
+  for (const e of p.els) if ((e.type === 'room' || e.type === 'corridor') && o.levels.includes(e.level)) files.push({ name: tr`${root}stanze/${C[e.id]}-${slug(e.name)}.md`, data: elementMd(p, e, '#').trimEnd() + '\n' });
   files.push({ name: root + slug(p.name) + '.dedalo.json', data: projectJson(p) });
   return makeZip(files);
 }

@@ -5,15 +5,16 @@ L'editor è una pagina HTML con CSS e JavaScript, senza dipendenze né passaggi 
 | Percorso | Contenuto |
 | --- | --- |
 | `index.html`, `css/` | Struttura e stile |
+| `js/i18n.js` | Lingue e traduzioni |
 | `js/core.js` | Modello dati, geometria, cataloghi, mappa di esempio |
 | `js/render.js` | Disegno su canvas, pianta e vista esplosa |
 | `js/export.js` | PNG, Markdown e ZIP |
 | `js/app.js` | Stato, strumenti, pannelli, tastiera |
 | `macos/` | App Mac in Swift con WKWebView |
 | `windows/` | App Windows in C# con WebView2 |
-| `test/` | Prove dell'importazione da Unreal, delle aperture nei muri, del terreno e dei corridoi, collaudo dell'app Windows e immagini della documentazione |
+| `test/` | Prove delle traduzioni, dell'importazione da Unreal, delle aperture nei muri, del terreno e dei corridoi, collaudo dell'app Windows e immagini della documentazione |
 
-I quattro file JavaScript condividono lo stesso spazio dei nomi e vanno caricati nell'ordine della tabella.
+I cinque file JavaScript condividono lo stesso spazio dei nomi e vanno caricati nell'ordine della tabella.
 
 ## Provare nel browser
 
@@ -23,11 +24,15 @@ python3 -m http.server 4173
 
 Poi apri <http://localhost:4173>. Le mappe salvate nel browser sono separate da quelle delle app.
 
-Le prove su asset, aperture nei muri, annotazioni, terreno e corridoi richiedono solo Node:
+Le prove su lingua, asset, aperture nei muri, annotazioni, terreno e corridoi richiedono solo Node:
 
 ```bash
-node test/asset.mjs && node test/aperture.mjs && node test/terreno.mjs && node test/corridoi.mjs
+node test/lingua.mjs && node test/asset.mjs && node test/aperture.mjs && node test/terreno.mjs && node test/corridoi.mjs
 ```
+
+## Testi e traduzioni
+
+I testi si scrivono in italiano, dentro ``tr`…` ``, e il dizionario inglese è in `js/i18n.js`. `test/lingua.mjs` segnala i testi senza traduzione e quelli non più usati. Per aggiungere una lingua servono una voce in `LANGS` e il suo dizionario in `DICT`. Menu e avvisi delle app sono tradotti in `macos/main.swift` e `windows/Program.cs`.
 
 ## Compilare
 
@@ -53,6 +58,12 @@ Per rigenerare le immagini della documentazione serve Chrome:
 
 ```bash
 node test/screenshot.mjs
+```
+
+L'icona è disegnata da `macos/icon.swift`: `build.sh` la genera per Mac, mentre quella per Windows va rigenerata a mano se il disegno cambia:
+
+```bash
+xcrun swiftc -O macos/icon.swift -o /tmp/icona && /tmp/icona windows/Dedalo.ico
 ```
 
 ## Pubblicare una release
