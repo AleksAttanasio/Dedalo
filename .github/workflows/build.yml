@@ -41,8 +41,12 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24 }
       - name: Collaudo dell'eseguibile, da solo in una cartella
-        timeout-minutes: 8
-        run: node test/windows.mjs dist/Dedalo-Windows.exe
+        timeout-minutes: 5
+        run: |
+          $k = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item $k -Force | Out-Null
+          Set-ItemProperty $k 'Dedalo-Windows.exe' '--remote-debugging-port=9333'
+          node test/windows.mjs dist/Dedalo-Windows.exe
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: collaudo-windows, path: test/output, if-no-files-found: ignore }

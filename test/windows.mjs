@@ -8,13 +8,14 @@ import { connect, until } from './cdp.mjs';
 
 const exe = resolve(process.argv[2]), out = resolve('test/output'), ORIGIN = 'https://dedalo.invalid/';
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
-const start = port => spawn(exe, [], { stdio: 'inherit', env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` } });
+// Se il collaudo gira da amministratore WebView2 ignora la variabile: serve la chiave di registro impostata in build.yml.
+const PORT = 9333, start = () => spawn(exe, [], { stdio: 'inherit', env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` } });
 const ended = p => until('chiusura dell’app', () => p.exitCode !== null, 30000);
 const quit = async p => { execFileSync('taskkill', ['/PID', String(p.pid)]); await ended(p); }; // chiusura normale, come dalla X
 const ok = s => console.log('OK  ' + s);
 const running = [];
 try {
-  let app = start(9333); running.push(app); let page = await connect(9333, ORIGIN);
+  let app = start(); running.push(app); let page = await connect(PORT, ORIGIN);
   assert.equal(await page.run('document.title'), 'Dedalo — Editor di mappe');
   assert.equal(await page.run('P().name'), 'Cripta di San Vito'); ok('avvio con la mappa di esempio');
   assert.equal(await page.run(`$('#redo').title`), 'Ripeti (Ctrl+Maiusc+Z)'); ok('scorciatoie di Windows');
@@ -22,7 +23,7 @@ try {
   writeFileSync(`${out}/pianta.png`, await page.shot());
   await page.run(`setMode('iso')`); writeFileSync(`${out}/esploso.png`, await page.shot());
 
-  const second = start(9334); await ended(second); assert.equal(second.exitCode, 0); assert.equal(app.exitCode, null); ok('una sola istanza');
+  const second = start(); await ended(second); assert.equal(second.exitCode, 0); assert.equal(app.exitCode, null); ok('una sola istanza');
 
   const file = `${out}\\mappa.dedalo.json`; await page.run('saveFile()', true);
   execFileSync('powershell', ['-NoProfile', '-Command', `
@@ -36,7 +37,7 @@ try {
   assert.equal(saved.name, 'Cripta di San Vito'); assert.equal(saved.levels.length, 3); ok('salvataggio su file');
 
   await page.run(`P().name = 'Collaudo'; done()`); assert.deepEqual(page.errors, []); page.close(); await quit(app);
-  app = start(9335); running.push(app); page = await connect(9335, ORIGIN);
+  app = start(); running.push(app); page = await connect(PORT, ORIGIN);
   assert.equal(await page.run('P().name'), 'Collaudo'); ok('mappe conservate al riavvio');
   assert.deepEqual(page.errors, []); page.close(); await quit(app); ok('nessun errore');
 } catch (e) {
