@@ -18,6 +18,10 @@ namespace Dedalo
         /// Mappe salvate, componenti di WebView2 e posizione della finestra.
         public static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dedalo");
 
+        /// Lingua degli avvisi: quella del sistema finché l'editor non comunica la propria.
+        public static string Lang = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "it" ? "it" : "en";
+        public static string Tr(string it, string en) => Lang == "it" ? it : en;
+
         public static byte[] Resource(string name)
         {
             using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
@@ -108,6 +112,7 @@ namespace Dedalo
                 c.WebResourceRequested += (o, a) => Serve(env, a);
                 // Solo le pagine dell'editor; i file generati passano dalla finestra di salvataggio.
                 c.NavigationStarting += (o, a) => a.Cancel = !a.Uri.StartsWith(Origin, StringComparison.Ordinal);
+                c.WebMessageReceived += (o, a) => { var m = a.TryGetWebMessageAsString(); if (m != null && m.StartsWith("lang:", StringComparison.Ordinal)) Program.Lang = m.Substring(5); };
                 c.NewWindowRequested += (o, a) => a.Handled = true;
                 c.DownloadStarting += SaveDownload;
                 c.Navigate(Origin);
@@ -115,13 +120,13 @@ namespace Dedalo
             }
             catch (WebView2RuntimeNotFoundException)
             {
-                var r = MessageBox.Show(this, "Dedalo usa Microsoft Edge WebView2, che su questo computer non è installato.\n\nAprire la pagina di Microsoft per scaricarlo?", "Dedalo", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                var r = MessageBox.Show(this, Program.Tr("Dedalo usa Microsoft Edge WebView2, che su questo computer non è installato.\n\nAprire la pagina di Microsoft per scaricarlo?", "Dedalo uses Microsoft Edge WebView2, which is not installed on this computer.\n\nOpen the Microsoft page to download it?"), "Dedalo", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
                 if (r == DialogResult.Yes) Process.Start("https://developer.microsoft.com/microsoft-edge/webview2/#download");
                 Close();
             }
             catch (Exception x)
             {
-                MessageBox.Show(this, "Avvio non riuscito.\n\n" + x.Message, "Dedalo", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, Program.Tr("Avvio non riuscito.", "Dedalo could not start.") + "\n\n" + x.Message, "Dedalo", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Close();
             }
         }
@@ -156,7 +161,7 @@ namespace Dedalo
                 using (var d = new SaveFileDialog { FileName = Path.GetFileName(a.ResultFilePath), OverwritePrompt = true })
                 {
                     var ext = Path.GetExtension(d.FileName).TrimStart('.');
-                    d.Filter = (ext == "json" ? "Mappa di Dedalo" : ext == "png" ? "Immagine PNG" : ext == "zip" ? "Pacchetto ZIP" : "File") + "|*." + (ext == "" ? "*" : ext);
+                    d.Filter = (ext == "json" ? Program.Tr("Mappa di Dedalo", "Dedalo map") : ext == "png" ? Program.Tr("Immagine PNG", "PNG image") : ext == "zip" ? Program.Tr("Pacchetto ZIP", "ZIP package") : "File") + "|*." + (ext == "" ? "*" : ext);
                     if (d.ShowDialog(this) != DialogResult.OK) { a.Cancel = true; return; }
                     a.ResultFilePath = d.FileName;
                     a.DownloadOperation.StateChanged += (o, _) =>
@@ -164,7 +169,7 @@ namespace Dedalo
                         if (a.DownloadOperation.State != CoreWebView2DownloadState.Interrupted) return;
                         var why = a.DownloadOperation.InterruptReason;
                         if (why != CoreWebView2DownloadInterruptReason.UserCanceled)
-                            BeginInvoke((Action)(() => MessageBox.Show(this, "Salvataggio non riuscito (" + why + ").", "Dedalo", MessageBoxButtons.OK, MessageBoxIcon.Error)));
+                            BeginInvoke((Action)(() => MessageBox.Show(this, Program.Tr("Salvataggio non riuscito", "Could not save the file") + " (" + why + ").", "Dedalo", MessageBoxButtons.OK, MessageBoxIcon.Error)));
                     };
                 }
             }));

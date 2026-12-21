@@ -4,7 +4,7 @@ import { createContext, runInContext } from 'node:vm';
 import assert from 'node:assert/strict';
 
 const ctx = createContext({ navigator: { platform: 'MacIntel' }, TextEncoder, console });
-for (const f of ['core', 'render', 'export']) runInContext(readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), ctx);
+for (const f of ['i18n', 'core', 'render', 'export']) runInContext(readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), ctx);
 const run = (code, vars = {}) => { Object.assign(ctx, vars); return JSON.parse(runInContext(`JSON.stringify((() => { ${code} })()) ?? 'null'`, ctx)); };
 const path = s => run('return uePath(x)', { x: s }), parse = (s, ext) => run('return parseUnreal(x, y)', { x: s, y: ext });
 const eq = (what, a, b) => { assert.deepEqual(a, b, what); console.log('OK  ' + what); };

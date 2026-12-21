@@ -2,6 +2,8 @@
 
 ## Prossima versione
 
+- Interfaccia in italiano e in inglese: la lingua si sceglie in **Impostazioni** (`⌘,`) e vale anche per i documenti esportati
+- Nuova icona: il labirinto diventa una D, con i muri in 3D
 - Asset di gioco gestibili in gruppo: filtri, selezione multipla, eliminazione e sostituzione del testo in nomi e tag
 - Nome, tipo, asset e dettagli modificabili insieme per più nemici, con selezione rapida di quelli simili o della stessa stanza
 

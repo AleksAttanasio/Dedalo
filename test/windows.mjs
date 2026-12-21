@@ -16,9 +16,12 @@ const ok = s => console.log('OK  ' + s);
 const running = [];
 try {
   let app = start(); running.push(app); let page = await connect(PORT, ORIGIN);
+  // Il collaudo parte da zero e in italiano, qualunque sia la lingua del computer.
+  await page.run(`setLang('it'); drawChrome(); { const p = demoProject(); saveProject(p); openProject(p); }`);
   assert.equal(await page.run('document.title'), 'Cripta di San Vito — Dedalo');
   assert.equal(await page.run('P().name'), 'Cripta di San Vito'); ok('avvio con la mappa di esempio');
   assert.equal(await page.run(`$('#redo').title`), 'Ripeti (Ctrl+Maiusc+Z)'); ok('scorciatoie di Windows');
+  await page.run(`setLang('en'); drawChrome(); refresh()`); assert.equal(await page.run(`$('#redo').title`), 'Redo (Ctrl+Shift+Z)'); await page.run(`setLang('it'); drawChrome(); refresh()`); ok('cambio di lingua');
   assert.equal(await page.run(`fetch('/js/assente.js').then(r => r.status)`), 404); ok('risorse incorporate');
   writeFileSync(`${out}/pianta.png`, await page.shot());
   await page.run(`setMode('iso')`); writeFileSync(`${out}/esploso.png`, await page.shot());

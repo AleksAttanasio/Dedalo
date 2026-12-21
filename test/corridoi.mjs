@@ -4,7 +4,7 @@ import { createContext, runInContext } from 'node:vm';
 import assert from 'node:assert/strict';
 
 const ctx = createContext({ navigator: { platform: 'MacIntel' }, TextEncoder, console });
-for (const f of ['core', 'render', 'export']) runInContext(readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), ctx);
+for (const f of ['i18n', 'core', 'render', 'export']) runInContext(readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), ctx);
 /* Un corridoio a L largo 2, con la svolta in (10, 0), e un secondo che parte dalla svolta. */
 const run = code => JSON.parse(runInContext(`JSON.stringify((() => { geo.clear(); const p = newProject('x'), l = p.levels[0].id, add = o => { const e = { id: 'e' + p.els.length, level: l, color: null, rot: 0, name: o.type, ann: newAnn(), ...o }; p.els.push(e); return e; };
   const a = add({ type: 'corridor', name: 'Tronco', pts: [[0, 0], [10, 0], [10, 10]], w: 2 }), b = add({ type: 'corridor', name: 'Ramo', pts: [[10, 0], [20, 0]], w: 2 }), near = (x, y) => Math.abs(x - y) < 1e-6; ensureSeq(p); ${code} })())`, ctx));
