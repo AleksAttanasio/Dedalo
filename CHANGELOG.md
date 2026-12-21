@@ -2,6 +2,7 @@
 
 ## Prossima versione
 
+- Corridoi che si diramano da un vertice, con un clic, e angoli curvi con raggio regolabile
 - Zone di terreno con il nuovo strumento `Z`: acqua, vegetazione, sabbia, fango, rocce, ghiaccio, lava e altre, con forme, a poligono o a mano libera
 - Strade, sentieri, corsi d'acqua, binari, recinzioni e percorsi con il nuovo strumento `L`, a mano libera o a tratti
 - Nomi di nemici, oggetti, porte, scale e muri sulla mappa: tutti insieme con `N`, oppure scelti uno per uno

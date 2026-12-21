@@ -84,7 +84,7 @@ function elementMd(p, e, h = '###') {
   const a = e.ann, k = p.settings.metres, C = codes(p), code = C[e.id]; let s = `${h} ${code ? code + ' — ' : ''}${e.name}\n\n`;
   const facts = [['Tipo', e.type === 'room' ? `Stanza ${(SHAPES[e.shape]?.label || 'disegnata a mano').toLowerCase()}` : e.type === 'stair' ? STAIRS[e.kind].label : TYPES[e.type]]];
   if (e.type === 'room') { const b = e.rot ? e : boundsOf(roomPoly(e)); facts.push(['Dimensioni', sizeLabel(p, b.w, b.h)]); }
-  if (e.type === 'corridor') { let L = 0; for (let i = 1; i < e.pts.length; i++) L += dist(e.pts[i], e.pts[i - 1]); facts.push(['Dimensioni', `lunghezza ${num(L * k)} m, larghezza ${num(e.w * k)} m`]); }
+  if (e.type === 'corridor') { facts.push(['Dimensioni', `lunghezza ${num(lineLength(corridorLine(e)) * k)} m, larghezza ${num(e.w * k)} m`]); }
   if (e.type === 'stair') { const n = q => { const l = p.levels.find(l => l.id === q.level), r = spaceAt(p, q.level, [q.x, q.y]); return l.name + (r ? ` (${C[r.id]} ${r.name})` : ''); }; facts.push(['Inizio', n(e.a)], ['Fine', n(e.b)]); }
   if (a.setting) facts.push(['Ambientazione', a.setting]);
   if (a.tags) facts.push(['Tag', a.tags]);

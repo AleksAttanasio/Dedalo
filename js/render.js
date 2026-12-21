@@ -37,10 +37,13 @@ function extended(pts, a, b) {
   const first = [...pts[1]], last = [...pts.at(-2)]; push(P[0], first, a); push(P.at(-1), last, b); return P;
 }
 
+const corridorPaths = (p, e, a, b) => corridorLines(p, e).map((l, i) => i ? l : extended(l, a, b));
+
 /* ---------- Strati in coordinate di mondo ---------- */
 function paintFloors(ctx, p, lid, T) {
   const L = levelEls(p, lid); ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
-  for (const e of L) if (e.type === 'corridor') { const o = corridorOpen(p, e); trace(ctx, extended(e.pts, o[0], o[1])); ctx.strokeStyle = e.color || T.corridor; ctx.lineWidth = e.w; ctx.stroke(); }
+  for (const e of L) if (e.type === 'corridor') { const o = corridorOpen(p, e); ctx.strokeStyle = e.color || T.corridor; ctx.lineWidth = e.w; corridorPaths(p, e, o[0], o[1]).forEach(l => { trace(ctx, l); ctx.stroke(); }); }
+  for (const j of corridorJoins(p, lid)) { trace(ctx, j.pts); ctx.strokeStyle = j.a.color || T.corridor; ctx.lineWidth = j.w; ctx.stroke(); }
   for (const e of L) if (e.type === 'room') { trace(ctx, roomPoly(e), true); ctx.fillStyle = e.color || T.floor; ctx.fill(); }
   paintGround(ctx, p, lid, T);
 }
@@ -104,12 +107,14 @@ function paintGround(ctx, p, lid, T, only) {
 /* I muri nascono su uno strato trasparente: i corridoi e le porte lo "bucano" dove serve.
    In pianta si vedono tutte le aperture; at (da 0 a 1) limita a quelle aperte a quell'altezza. */
 function paintWalls(ctx, p, lid, color, at = null) {
-  const L = levelEls(p, lid), t = p.settings.wall, cor = L.filter(e => e.type === 'corridor'), rooms = L.filter(e => e.type === 'room');
+  const L = levelEls(p, lid), t = p.settings.wall, cor = L.filter(e => e.type === 'corridor'), rooms = L.filter(e => e.type === 'room'), joins = corridorJoins(p, lid);
   const cut = f => { ctx.globalCompositeOperation = 'destination-out'; f(); ctx.globalCompositeOperation = 'source-over'; };
   ctx.strokeStyle = ctx.fillStyle = color; ctx.lineJoin = 'miter'; ctx.miterLimit = 6; ctx.lineCap = 'butt';
-  for (const e of cor) { const o = corridorOpen(p, e); trace(ctx, extended(e.pts, o[0] || t / 2, o[1] || t / 2)); ctx.lineWidth = e.w + t; ctx.stroke(); }
+  for (const e of cor) { const o = corridorOpen(p, e); ctx.lineWidth = e.w + t; corridorPaths(p, e, o[0] || t / 2, o[1] || t / 2).forEach(l => { trace(ctx, l); ctx.stroke(); }); }
+  for (const j of joins) { trace(ctx, j.pts); ctx.lineWidth = j.w + t; ctx.stroke(); }
   for (const e of rooms) { trace(ctx, roomPoly(e), true); cut(() => ctx.fill()); ctx.lineWidth = t; ctx.stroke(); }
-  for (const e of cor) { const o = corridorOpen(p, e); trace(ctx, extended(e.pts, o[0] || -t / 2, o[1] || -t / 2)); ctx.lineWidth = Math.max(.01, e.w - t); cut(() => ctx.stroke()); }
+  for (const e of cor) { const o = corridorOpen(p, e); ctx.lineWidth = Math.max(.01, e.w - t); corridorPaths(p, e, o[0] || -t / 2, o[1] || -t / 2).forEach(l => { trace(ctx, l); cut(() => ctx.stroke()); }); }
+  for (const j of joins) { trace(ctx, j.pts); ctx.lineWidth = Math.max(.01, j.w - t); cut(() => ctx.stroke()); }
   for (const e of L) if (e.type === 'wall') { trace(ctx, e.pts); ctx.lineWidth = e.w; ctx.lineCap = 'square'; ctx.stroke(); ctx.lineCap = 'butt'; }
   for (const e of L) if (e.type === 'door' && (at === null || openAt(p, e, at))) {
     ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.rot * Math.PI / 180);
@@ -252,8 +257,7 @@ function paintLabels(ctx, p, lid, v, T, o, h = 0) {
     for (const s of lines) { haloText(ctx, s, lx, y, ink, f); y += fs * 1.2; }
   }
   for (const e of L) if (e.type === 'corridor' && labelShown(e, o)) {
-    let bi = 1; for (let i = 1; i < e.pts.length; i++) if (dist(e.pts[i], e.pts[i - 1]) > dist(e.pts[bi], e.pts[bi - 1]) + .01) bi = i;
-    const a = v.toScreen(...e.pts[bi - 1], h), b = v.toScreen(...e.pts[bi], h), len = dist(a, b), fs = clamp(z * .36, 7.5, 12) * k; ctx.font = `500 ${fs}px ${FONT}`;
+    const [A, B] = corridorRuns(e).reduce((m, s) => dist(...s) > dist(...m) + .01 ? s : m), a = v.toScreen(A[0], A[1], h), b = v.toScreen(B[0], B[1], h), len = dist(a, b), fs = clamp(z * .36, 7.5, 12) * k; ctx.font = `500 ${fs}px ${FONT}`;
     const code = o.codes ? C[e.id] : ''; if (e.w * z * v.sp < fs) continue;
     let r = Math.atan2(b[1] - a[1], b[0] - a[0]); if (r > Math.PI / 2 + .01 || r <= -Math.PI / 2 + .01) r += Math.PI;
     /* Il nome scorre lungo il tratto finché trova posto; se non c'è, resta il solo codice. */
@@ -337,7 +341,7 @@ function outline(ctx, e, lid, v, col = ACCENT) {
   const z = v.cam.zoom; ctx.save(); ctx.setLineDash([]); ctx.strokeStyle = col; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const both = close => { ctx.globalAlpha = .3; ctx.lineWidth = 7 / z; ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 2 / z; ctx.stroke(); };
   if (isBox(e)) { trace(ctx, roomPoly(e), true); both(); }
-  else if (e.type === 'corridor' || e.type === 'wall' || e.type === 'path') { trace(ctx, e.type === 'path' ? pathLine(e) : e.pts); ctx.globalAlpha = .3; ctx.lineWidth = e.w + 6 / z; ctx.lineJoin = 'miter'; ctx.lineCap = 'butt'; ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 2 / z; ctx.stroke(); }
+  else if (e.type === 'corridor' || e.type === 'wall' || e.type === 'path') { trace(ctx, e.type === 'path' ? pathLine(e) : e.type === 'corridor' ? corridorLine(e) : e.pts); ctx.globalAlpha = .3; ctx.lineWidth = e.w + 6 / z; ctx.lineJoin = 'miter'; ctx.lineCap = 'butt'; ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 2 / z; ctx.stroke(); }
   else if (e.type === 'stair' && STAIRS[e.kind].run) { trace(ctx, stairQuad(e), true); both(); }
   else if (e.type === 'stair') { for (const q of stairEnds(e, lid)) { ctx.beginPath(); ctx.rect(q.x - e.w / 2, q.y - e.w / 2, e.w, e.w); both(); } }
   else if (e.type === 'door') { ctx.translate(e.x, e.y); ctx.rotate(e.rot * Math.PI / 180); ctx.beginPath(); ctx.rect(-e.w / 2, -.25, e.w, .5); both(); }

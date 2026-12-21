@@ -108,6 +108,7 @@ function paintDraft(v, T) {
   const d = S.draft, g = S.drag, p = P(), z = v.cam.zoom; ctx.setLineDash([]);
   if (g?.k === 'marquee') { v.screen(ctx); const [a, b] = v.toScreen(...g.w0), [c, e] = v.toScreen(...g.w); ctx.fillStyle = 'rgba(143,92,255,.14)'; ctx.strokeStyle = ACCENT; ctx.lineWidth = 1; ctx.fillRect(a, b, c - a, e - b); ctx.strokeRect(a, b, c - a, e - b); }
   if (g && ['resize', 'move', 'rotate'].includes(g.k) && S.sel.size === 1) { const e = selEls()[0]; if (isBox(e) && g.k !== 'move') { const b = boundsOf(roomPoly(e)); dimension(v, b.x + b.w / 2, b.y + b.h, g.k === 'rotate' ? `${Math.round(e.rot)}°` : sizeLabel(p, e.w, e.h)); } }
+  if (g?.k === 'rad') { const c = cornerAt(g.el.pts, g.i); if (c) dimension(v, ...g.el.pts[g.i].slice(0, 2), c.r > 0 ? `Raggio ${num(c.r * p.settings.metres)} m` : 'Angolo vivo'); }
   if (!d) {
     const w = S.pointer; if (!w || S.drag) return; v.apply(ctx);
     if (S.tool === 'door' || S.tool === 'opening') { const n = doorSpot(w), k = S.tool === 'opening' ? S.opt.openingW : 1.5; ctx.save(); ctx.translate(...n.q); ctx.rotate(n.rot * Math.PI / 180); ctx.fillStyle = ACCENT; ctx.globalAlpha = n.d < 1 ? .9 : .4; ctx.fillRect(-k / 2, -.18, k, .36); ctx.restore(); }
@@ -134,14 +135,16 @@ function handles(v) {
     const H = []; for (const [hx, hy] of [[0, -1], [1, 0], [0, 1], [-1, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [x, y] = toWorld(e, [[(hx + 1) / 2, (hy + 1) / 2]])[0]; if ((hx && hy) || Math.min(e.w, e.h) * v.cam.zoom > 46) H.push({ k: 'size', hx, hy, x, y }); }
     const o = 24 / v.cam.zoom, [x, y] = toWorld(e, [[.5, -o / e.h]])[0]; H.unshift({ k: 'rot', x, y, rot: 1 }); return H;
   }
-  if (e.type === 'corridor' || e.type === 'wall' || e.type === 'path') return verts(e.pts);
+  /* Una svolta curva ha in più la maniglia del raggio, sulla curva: si vede solo se non copre quella del vertice. */
+  if (e.type === 'corridor') return [...e.pts.flatMap((q, i) => { const c = q[2] > 0 && cornerAt(e.pts, i), d = c && c.r * c.k; return d * v.cam.zoom > 14 ? [{ k: 'rad', i, x: q[0] + c.dir[0] * d, y: q[1] + c.dir[1] * d, rad: 1 }] : []; }), ...verts(e.pts)];
+  if (e.type === 'wall' || e.type === 'path') return verts(e.pts);
   if (e.type === 'stair') return (STAIRS[e.kind].run ? ['a', 'b'] : ['a', 'b'].filter(k => e[k].level === lvl().id)).map(k => ({ k: 'end', end: k, x: e[k].x, y: e[k].y }));
   return [];
 }
 function paintHandles(v) {
   const H = handles(v), e = selEls()[0]; v.screen(ctx); ctx.setLineDash([]);
   if (e && isBox(e) && H.length && S.edit !== e.id && (e.shape !== 'rect' && e.shape !== 'square')) { trace(ctx, toWorld(e, SHAPES.rect.pts).map(q => v.toScreen(...q)), true); ctx.strokeStyle = 'rgba(143,92,255,.7)'; ctx.lineWidth = 1; ctx.stroke(); }
-  for (const h of H) { const [x, y] = v.toScreen(h.x, h.y); if (h.rot) { const [a, b] = v.toScreen(...toWorld(e, [[.5, 0]])[0]); trace(ctx, [[a, b], [x, y]]); ctx.strokeStyle = ACCENT; ctx.lineWidth = 1; ctx.stroke(); } knob(x, y, h.small ? 3 : 4.5, h.rot ? ACCENT : h.small ? '#b79bff' : '#fff'); }
+  for (const h of H) { const [x, y] = v.toScreen(h.x, h.y); if (h.rot) { const [a, b] = v.toScreen(...toWorld(e, [[.5, 0]])[0]); trace(ctx, [[a, b], [x, y]]); ctx.strokeStyle = ACCENT; ctx.lineWidth = 1; ctx.stroke(); } if (h.rad) { trace(ctx, [v.toScreen(e.pts[h.i][0], e.pts[h.i][1]), [x, y]]); ctx.strokeStyle = ACCENT; ctx.lineWidth = 1; ctx.stroke(); } knob(x, y, h.small ? 3 : 4.5, h.rot || h.rad ? ACCENT : h.small ? '#b79bff' : '#fff'); }
 }
 function gizmo(v) {
   const c = v.cam, y = c.yaw * Math.PI / 180, r = 32, ax = [['X', '#ff6166', Math.cos(y), Math.sin(y) * v.sp], ['Y', '#4cd884', -Math.sin(y), Math.cos(y) * v.sp], ['Z', '#6aa6ff', 0, -v.cp]];
@@ -169,7 +172,7 @@ function hit(w, z, lid = lvl().id) {
   return (P().settings.markers && pick('marker', e => dist(w, [e.x, e.y]) < r)) || pick('text', e => { const [x, y] = rotate(w[0] - e.x, w[1] - e.y, -(e.rot || 0) * Math.PI / 180); return Math.abs(x) < textWidth(e) / 2 + pt && Math.abs(y) < e.size * .7; })
     || pick('door', e => { const [x, y] = rotate(w[0] - e.x, w[1] - e.y, -e.rot * Math.PI / 180); return Math.abs(x) < e.w / 2 && Math.abs(y) < Math.max(.3, 7 / z); })
     || pick('stair', e => STAIRS[e.kind].run ? inPoly(w, stairQuad(e)) : stairEnds(e, lid).some(q => Math.abs(w[0] - q.x) < e.w / 2 && Math.abs(w[1] - q.y) < e.w / 2))
-    || pick('wall', e => lineDist(w, e.pts) < e.w / 2 + pt) || pick('path', e => lineDist(w, pathLine(e)) < e.w / 2 + pt) || pick('area', e => inPoly(w, roomPoly(e))) || pick('room', e => inPoly(w, roomPoly(e))) || pick('corridor', e => lineDist(w, e.pts) < e.w / 2);
+    || pick('wall', e => lineDist(w, e.pts) < e.w / 2 + pt) || pick('path', e => lineDist(w, pathLine(e)) < e.w / 2 + pt) || pick('area', e => inPoly(w, roomPoly(e))) || pick('room', e => inPoly(w, roomPoly(e))) || pick('corridor', e => corridorDist(P(), e, w) < e.w / 2);
 }
 function hitIso(x, y) {
   const p = P(), v = view(), hs = levelHeights(p, cam().spread);
@@ -180,9 +183,10 @@ function hitIso(x, y) {
 }
 function doorSpot(w) { const n = nearestWall(P(), lvl().id, w); return n && n.d < 1 ? n : { q: snap(w), rot: 0, d: 9 }; }
 
-/* Ciò che segue una stanza: contenuto, porte e capi dei corridoi collegati */
+/* Ciò che segue una stanza: contenuto, porte e capi dei corridoi collegati. Un corridoio porta con sé i capi delle sue diramazioni. */
+const stuck = (el, V) => P().settings.carry ? branchesAt(P(), el, V).map(({ o, i }) => ({ o, k: 'pt', i, p: [o.pts[i][0], o.pts[i][1]] })) : [];
 function carried(el, skip) {
-  const p = P(), out = []; if (!p.settings.carry || el.type !== 'room') return out; const poly = roomPoly(el), L = el.level;
+  const p = P(), out = []; if (!p.settings.carry) return out; if (el.type === 'corridor') return el.pts.flatMap(V => stuck(el, V)).filter(c => !skip.has(c.o.id)); if (el.type !== 'room') return out; const poly = roomPoly(el), L = el.level;
   for (const o of p.els) {
     if (o === el || skip.has(o.id) || !onLevel(o, L)) continue;
     if ((o.type === 'marker' && spaceAt(p, L, [o.x, o.y]) === el) || (o.type === 'text' && inPoly([o.x, o.y], poly))) out.push({ o, k: 'xy', p: [o.x, o.y] });
@@ -208,7 +212,7 @@ function boxMap(a, b) {
 function reseat(list) { geo.clear(); for (const c of list) if (c.k === 'door') { const n = nearestWall(P(), c.o.level, [c.o.x, c.o.y]); if (n && n.d < .7) { [c.o.x, c.o.y] = n.q; const d = ((n.rot - c.o.rot) % 180 + 270) % 180 - 90; c.o.rot += d; } } }
 function setBox(e, b) { const a = { x: e.x, y: e.y, w: e.w, h: e.h, rot: e.rot }, list = carried(e, new Set()); Object.assign(e, b); carry(list, boxMap(a, e), e.rot - a.rot); reseat(list); }
 function shift(e, o, dx, dy) {
-  if (e.pts && !isBox(e)) e.pts = o.pts.map(([x, y]) => [x + dx, y + dy]);
+  if (e.pts && !isBox(e)) e.pts = o.pts.map(([x, y, ...r]) => [x + dx, y + dy, ...r]);
   else if (e.type === 'stair') for (const k of ['a', 'b']) Object.assign(e[k], { x: o[k].x + dx, y: o[k].y + dy });
   else { e.x = o.x + dx; e.y = o.y + dy; }
 }
@@ -218,7 +222,8 @@ const anchorOf = e => e.type === 'stair' ? [e.a.x, e.a.y] : e.pts && !isBox(e) ?
 
 function select(ids, add) { if (!add) S.sel.clear(); for (const i of ids) add && S.sel.has(i) ? S.sel.delete(i) : S.sel.add(i); if (S.edit && !(S.sel.size === 1 && S.sel.has(S.edit))) S.edit = null; draw(); refresh(); }
 function setTool(t) { cancelDraft(); if (t !== 'select' && t !== 'hand' && S.mode === 'iso') setMode('plan'); S.tool = t; S.edit = null; if (t !== 'select' && t !== 'hand') { if (!lvl().visible) { lvl().visible = true; done(); toast(`“${lvl().name}” era nascosto: ora è visibile.`); } if (lvl().locked) toast(`“${lvl().name}” è bloccato: sbloccalo per disegnare.`); if ((t === 'marker' || t === 'note') && !P().settings.markers) { P().settings.markers = true; done(); toast('I punti erano nascosti: ora sono visibili.'); } } syncTools(); draw(); cv.focus({ preventScroll: true }); cursor(); }
-function cancelDraft() { const d = S.draft; S.draft = null; if (d) { syncTools(); draw(); } return !!d; }
+const backToSelect = () => { S.tool = 'select'; syncTools(); cursor(); };
+function cancelDraft() { const d = S.draft; S.draft = null; if (d) { if (d.branch) backToSelect(); syncTools(); draw(); } return !!d; }
 function add(type, base, o) {
   const p = P(), e = { id: uid(), type, level: lvl().id, name: nextName(p, base), color: null, rot: 0, ...o, ann: newAnn() }; p.els.push(e); S.sel.clear(); S.sel.add(e.id); S.draft = null; if (!S.opt.keep) S.tool = 'select';
   done(); syncTools(); cursor(); return e;
@@ -236,10 +241,21 @@ const drawAs = () => S.tool === 'area' ? (SHAPES[S.opt.areaDraw] ? 'room' : S.op
 const boxShape = () => S.tool === 'area' ? S.opt.areaDraw : S.opt.shape, lineWidth = () => S.tool === 'path' ? S.opt.pathW : S.tool === 'wall' ? S.opt.wall : S.opt.width;
 const addBox = o => S.tool === 'area' ? add('area', AREAS[S.opt.area].label, { kind: S.opt.area, ...o }) : add('room', 'Stanza', o);
 const addPath = (pts, smooth) => add('path', PATHS[S.opt.path].label, { kind: S.opt.path, pts, w: S.opt.pathW, smooth: !!smooth });
+/* Menu di un vertice del corridoio: diramare e curvare. */
+function vertexMenu(el, i) {
+  const c = cornerAt(el.pts, i), q = el.pts[i], end = !isCorner(el.pts, i), round = q[2] > 0;
+  return [{ head: end ? 'Estremo del corridoio' : 'Vertice del corridoio' }, { t: 'Dirama da qui', icon: 'corridor', fn: () => branch(el, i) },
+    c && { t: round ? 'Raddrizza l’angolo' : 'Curva l’angolo', icon: round ? 'nodes' : 'free', fn: () => { el.pts[i] = round ? [q[0], q[1]] : [q[0], q[1], Math.min(cornerRadius(el), c.max)]; done(); } },
+    el.pts.length > 2 && '-', el.pts.length > 2 && { t: 'Rimuovi il vertice', icon: 'trash', k: '⌥clic', fn: () => { el.pts.splice(i, 1); done(); } }];
+}
+/* Il nuovo corridoio parte dal vertice e ne eredita larghezza e colore; Invio o un secondo clic sull'ultimo punto lo chiude. */
+function branch(el, i) {
+  const q = el.pts[i].slice(0, 2); setTool('corridor'); S.draft = { k: 'line', pts: [q], cur: q, w: el.w, branch: el.color ? { color: el.color } : {} }; syncTools(); draw();
+}
 function finishDraft() {
   const d = S.draft; if (!d) return;
   if (d.k === 'pen') { if (d.pts.length < 3) return cancelDraft(); const e = { smooth: d.smooth }; setRoomVerts(e, d.pts); addBox(e); }
-  if (d.k === 'line') { if (d.pts.length < 2) return cancelDraft(); S.tool === 'path' ? addPath(d.pts, d.smooth) : S.tool === 'wall' ? add('wall', 'Muro', { pts: d.pts, w: d.w }) : add('corridor', 'Corridoio', { pts: d.pts, w: d.w }); }
+  if (d.k === 'line') { if (d.pts.length < 2) return cancelDraft(); S.tool === 'path' ? addPath(d.pts, d.smooth) : S.tool === 'wall' ? add('wall', 'Muro', { pts: d.pts, w: d.w }) : add('corridor', 'Corridoio', { pts: d.pts, w: d.w, ...d.branch }); if (d.branch) backToSelect(); }
 }
 const axis = (a, w) => { const dx = Math.abs(w[0] - a[0]), dy = Math.abs(w[1] - a[1]); if (dx > dy * 2) return [w[0], a[1]]; if (dy > dx * 2) return [a[0], w[1]]; const m = Math.max(dx, dy); return [a[0] + Math.sign(w[0] - a[0]) * m, a[1] + Math.sign(w[1] - a[1]) * m]; };
 
@@ -255,7 +271,8 @@ cv.addEventListener('pointerdown', e => {
       const el = selEls()[0];
       if (near.k === 'size' || near.k === 'rot') S.drag = { k: near.k === 'rot' ? 'rotate' : 'resize', h: near, el, o: clone(el), list: carried(el, new Set()) };
       else if (near.k === 'end') S.drag = { k: 'end', el, end: near.end };
-      else { let V = isBox(el) ? roomVerts(el) : clone(el.pts); if (e.altKey && near.k === 'vert') { if (V.length > (isBox(el) ? 3 : 2)) { V.splice(near.i, 1); isBox(el) ? setRoomVerts(el, V) : el.pts = V; done(); } return; } let i = near.i; if (near.k === 'mid') V.splice(++i, 0, [near.x, near.y]); S.drag = { k: 'vert', el, V, i }; }
+      else if (near.k === 'rad') S.drag = { k: 'rad', el, i: near.i };
+      else { let V = isBox(el) ? roomVerts(el) : clone(el.pts); if (e.altKey && near.k === 'vert') { if (V.length > (isBox(el) ? 3 : 2)) { V.splice(near.i, 1); isBox(el) ? setRoomVerts(el, V) : el.pts = V; done(); } return; } let i = near.i; if (near.k === 'mid') V.splice(++i, 0, [near.x, near.y]); S.drag = { k: 'vert', el, V, i, s0: s, tap: near.k === 'vert', list: el.type === 'corridor' ? stuck(el, V[i]) : [] }; }
       return cursor();
     }
     const h = L.visible && !L.locked && hit(w, v.cam.zoom);
@@ -305,7 +322,8 @@ cv.addEventListener('pointermove', e => {
     const [ox, oy] = rotate(hx * (W - o.w) / 2, hy * (H - o.h) / 2, a); Object.assign(g.el, { w: W, h: H, x: c[0] + ox - W / 2, y: c[1] + oy - H / 2 }); carry(g.list, boxMap(o, g.el)); return changed(true);
   }
   if (g.k === 'rotate') { const o = g.o; let r = Math.atan2(w[1] - o.y - o.h / 2, w[0] - o.x - o.w / 2) * 180 / Math.PI + 90; r = S.alt ? Math.round(r) : Math.round(r / 15) * 15; g.el.rot = ((r % 360) + 360) % 360; carry(g.list, boxMap(o, g.el), g.el.rot - o.rot); return changed(true); }
-  if (g.k === 'vert') { const V = g.V, n = V.length; let q = snap(w); if (e.shiftKey) q = axis(V[(g.i + n - 1) % n], q); V[g.i] = q; g.on = true; isBox(g.el) ? setRoomVerts(g.el, V) : g.el.pts = clone(V); return changed(true); }
+  if (g.k === 'rad') { const q = g.el.pts[g.i], c = cornerAt(g.el.pts, g.i); if (!c) return; g.on = true; const d = (w[0] - q[0]) * c.dir[0] + (w[1] - q[1]) * c.dir[1], r = clamp(S.alt ? d / c.k : Math.round(d / c.k * 4) / 4, 0, c.max); g.el.pts[g.i] = r > .05 ? [q[0], q[1], r] : [q[0], q[1]]; return changed(true); }
+  if (g.k === 'vert') { if (!g.on && g.tap && dist(s, g.s0) < 4) return; const V = g.V, n = V.length; let q = snap(w); if (e.shiftKey) q = axis(V[(g.i + n - 1) % n], q); V[g.i] = [...q, ...V[g.i].slice(2)]; g.on = true; isBox(g.el) ? setRoomVerts(g.el, V) : g.el.pts = clone(V); carry(g.list, () => q); return changed(true); }
   if (g.k === 'end') { let q = snap(w); const o = g.el[g.end === 'a' ? 'b' : 'a']; if (e.shiftKey) q = axis([o.x, o.y], q); if (STAIRS[g.el.kind].run && dist(q, [o.x, o.y]) < 1) return; [g.el[g.end].x, g.el[g.end].y] = q; return changed(true); }
   if (g.k === 'box') { let q = snap(w); let W = q[0] - g.a[0], H = q[1] - g.a[1]; if (e.shiftKey || SHAPES[boxShape()].ratio) { const m = Math.max(Math.abs(W), Math.abs(H)); W = m * (Math.sign(W) || 1); H = m * (Math.sign(H) || 1); } S.draft = { k: 'box', x: Math.min(g.a[0], g.a[0] + W), y: Math.min(g.a[1], g.a[1] + H), w: Math.abs(W), h: Math.abs(H), rot: 0 }; }
   if (g.k === 'free') { if (dist(S.draft.pts.at(-1), w) > 3 / v.cam.zoom) S.draft.pts.push(w); }
@@ -315,12 +333,12 @@ cv.addEventListener('pointermove', e => {
 });
 function endDrag(e, abort) {
   const g = S.drag; S.drag = null; if (!g) return; const d = S.draft; cursor();
-  if (abort) { S.draft = null; if (['move', 'resize', 'rotate', 'vert', 'end'].includes(g.k)) { const h = S.hist[S.cur]; S.open[S.open.findIndex(p => p.id === S.cur)] = JSON.parse(h.a[h.i]); fixState(); } return changed(); }
+  if (abort) { S.draft = null; if (['move', 'resize', 'rotate', 'vert', 'rad', 'end'].includes(g.k)) { const h = S.hist[S.cur]; S.open[S.open.findIndex(p => p.id === S.cur)] = JSON.parse(h.a[h.i]); fixState(); } return changed(); }
   if (g.k === 'orbit' && !g.on) { const h = hitIso(...pos(e)); if (h) { U().active = h.l.id; select([h.e.id]); } else select([]); }
   if (g.k === 'marquee') refresh();
   if (g.k === 'move') { if (g.on) { reseat(g.m.list); done(); } else if (S.sel.size > 1) select([g.one]); }
   if (g.k === 'resize' || g.k === 'rotate') { reseat(g.list); done(); }
-  if (g.k === 'vert' || g.k === 'end') done();
+  if (g.k === 'vert' && g.tap && !g.on) { if (g.el.type === 'corridor') menu(e.clientX, e.clientY, vertexMenu(g.el, g.i)); } else if (g.k === 'vert' || g.k === 'rad' || g.k === 'end') done();
   if (g.k === 'box') {
     const s = boxShape(), D = SHAPES[s].def || [6, 6]; let b = d && d.w >= .5 && d.h >= .5 ? { x: d.x, y: d.y, w: d.w, h: d.h } : { x: g.a[0] - D[0] / 2, y: g.a[1] - D[1] / 2, w: D[0], h: D[1] }; addBox({ shape: s, ...b });
   }
@@ -345,6 +363,7 @@ cv.addEventListener('dblclick', e => {
 cv.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .008)), ...pos(e)); else pan(-(e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * (e.deltaMode ? 20 : 1), -(e.shiftKey && !e.deltaX ? 0 : e.deltaY) * (e.deltaMode ? 20 : 1)); }, { passive: false });
 cv.addEventListener('contextmenu', e => {
   e.preventDefault(); if (S.draft) return finishDraft(); const s = pos(e), h = S.mode === 'iso' ? hitIso(...s) : lvl().visible && !lvl().locked && { l: lvl(), e: hit(view().toWorld(...s, 0), cam().zoom) };
+  const near = S.mode === 'plan' && handles(view()).findLast(h => dist(view().toScreen(h.x, h.y), s) < 9); if (near?.k === 'vert' && selEls()[0].type === 'corridor') return menu(e.clientX, e.clientY, vertexMenu(selEls()[0], near.i));
   if (h?.e) { if (S.mode === 'iso') U().active = h.l.id; if (!S.sel.has(h.e.id)) select([h.e.id]); menu(e.clientX, e.clientY, elementMenu()); } else menu(e.clientX, e.clientY, [{ t: 'Incolla', k: '⌘V', off: !S.clip, fn: paste }, { t: 'Seleziona tutto', k: '⌘A', fn: selectAll }, '-', { t: 'Adatta alla vista', k: '1', fn: fit }, ...viewItems()]);
 });
 function cursor(v, s) {
@@ -413,7 +432,7 @@ function syncTools() {
   else if (t === 'room') h = `<div class="grp">${Object.entries(SHAPES).map(([k, s]) => op('shape', k, shapeSvg(k), s.label)).join('')}</div>${hint('Trascina per disegnare, clic per la misura base')}`;
   else if (t === 'free') h = `<div class="grp">${op('smooth', true, 'Curva', 'Contorno curvo')}${op('smooth', false, 'Spigoli', 'Contorno a spigoli')}</div>${hint('Tieni premuto e traccia il contorno')}`;
   else if (t === 'pen') h = `<label><input type="checkbox" data-b="penSmooth" ${o.penSmooth ? 'checked' : ''}>Curva</label>${hint(S.draft ? 'Clic sul primo punto o Invio per chiudere' : 'Clic per ogni angolo della stanza')}`;
-  else if (t === 'corridor') h = n('width', 'Larghezza') + hint(S.draft ? 'Clic per ogni svolta, Invio per finire' : 'Trascina un tratto, oppure clic per ogni svolta');
+  else if (t === 'corridor') h = n('width', 'Larghezza') + hint(S.draft?.branch ? 'Diramazione: clic per ogni svolta, Invio per finire' : S.draft ? 'Clic per ogni svolta, Invio per finire' : 'Trascina un tratto, oppure clic per ogni svolta');
   else if (t === 'wall') h = n('wall', 'Spessore', .05) + hint(S.draft ? 'Clic per ogni svolta, Invio per finire' : 'Trascina un tratto, oppure clic per ogni svolta');
   else if (t === 'door') h = `<div class="grp">${Object.entries(DOORS).filter(([k]) => !OPENINGS[k]).map(([k, l]) => op('door', k, l.replace('Porta chiusa a chiave', 'A chiave').replace('Passaggio segreto', 'Segreto').replace('Varco aperto', 'Varco'), l)).join('')}</div>${hint('Clic su un muro')}`;
   else if (t === 'opening') h = `<div class="grp">${Object.keys(OPENINGS).map(k => op('opening', k, icon(k) + DOORS[k], DOORS[k])).join('')}</div>${n('openingW', 'Larghezza')}${hint('Clic su un muro')}`;
@@ -494,7 +513,7 @@ $('#tree').addEventListener('focusout', e => { const i = e.target; if (!i.datase
 /* ---------- Pannello proprietà ---------- */
 const F = {
   fr: (n, v) => `<div class="fr"><span>${n}</span><div class="v">${v}</div></div>`,
-  num: (k, v, pre, a = '') => `<div class="pre"><i>${pre}</i><input type="number" data-k="${k}" value="${round(v)}" step="${S.opt.snap || .1}" aria-label="${pre}" ${a}></div>`,
+  num: (k, v, pre, a = '') => `<div class="pre"><i>${pre}</i><input type="number" data-k="${k}" value="${v === '' ? '' : round(v)}" step="${S.opt.snap || .1}" aria-label="${pre}" ${a}></div>`,
   sel: (k, v, o, lab = '') => `<select data-k="${k}" aria-label="${lab}">${o.map(([a, b]) => `<option value="${esc(a)}" ${a === v ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`,
   chk: (k, v, n) => `<label class="chk"><input type="checkbox" data-k="${k}" ${v ? 'checked' : ''}>${n}</label>`,
   range: (k, v, a, b, s, n) => `<input type="range" data-k="${k}" value="${v}" min="${a}" max="${b}" step="${s}" aria-label="${n}">`,
@@ -532,7 +551,7 @@ function renderPanel() {
     if (isGround(e)) h += F.fr('Tipo', F.sel('el.kind', e.kind, Object.entries(e.type === 'area' ? AREAS : PATHS).map(([a, b]) => [a, b.label]), e.type === 'area' ? 'Tipo di zona' : 'Tipo di tracciato'));
     if (isBox(e)) h += F.fr('Posizione', F.num('box.x', e.x, 'X') + F.num('box.y', e.y, 'Y')) + F.fr('Misure', F.num('box.w', e.w, 'L', 'min=".5"') + F.num('box.h', e.h, 'P', 'min=".5"')) + F.fr('Rotazione', F.num('box.rot', e.rot, '°')) + F.fr('Forma', F.sel('shape', SHAPES[e.shape] ? e.shape : 'free', [...Object.entries(SHAPES).map(([a, b]) => [a, b.label]), ...(SHAPES[e.shape] ? [] : [['free', 'Disegnata a mano']])], 'Forma')) + (SHAPES[e.shape]?.round ? '' : F.chk('el.smooth', e.smooth, 'Contorno curvo')) + `<p class="empty">${sizeLabel(p, e.w, e.h)}</p>`;
     else if (e.type === 'path') h += F.fr('Larghezza', F.num('el.w', e.w, '↔', 'min=".05"')) + F.chk('el.smooth', e.smooth, 'Linea curva') + `<p class="empty">Lunghezza ${num(lineLength(pathLine(e)) * k)} m</p>`;
-    else if (e.type === 'corridor' || e.type === 'wall') h += F.fr(e.type === 'wall' ? 'Spessore' : 'Larghezza', F.num('el.w', e.w, '↔', 'min=".05"'));
+    else if (e.type === 'corridor' || e.type === 'wall') h += F.fr(e.type === 'wall' ? 'Spessore' : 'Larghezza', F.num('el.w', e.w, '↔', 'min=".05"')) + (e.type === 'corridor' ? cornerFields(e) + `<p class="empty">Lunghezza ${num(lineLength(corridorLine(e)) * k)} m</p>` : '');
     else if (e.type === 'stair') h += F.fr('Tipo', F.sel('el.kind', e.kind, Object.entries(STAIRS).map(([a, b]) => [a, b.label]), 'Tipo di scala')) + F.fr('Larghezza', F.num('el.w', e.w, '↔', 'min=".5"')) + ['a', 'b'].map(q => `${F.fr(q === 'a' ? 'Inizio' : 'Fine', F.sel(`end.${q}.level`, e[q].level, levelOpts(), q === 'a' ? 'Livello di inizio' : 'Livello di fine'))}${F.fr('', F.num(`end.${q}.x`, e[q].x, 'X') + F.num(`end.${q}.y`, e[q].y, 'Y'))}`).join('');
     else { h += F.fr('Posizione', F.num('el.x', e.x, 'X') + F.num('el.y', e.y, 'Y')); if (e.type === 'marker') h += F.fr('Tipo', F.sel('el.kind', e.kind, Object.entries(MARKERS).map(([a, b]) => [a, b.label]), 'Tipo di punto')); if (e.type === 'door') h += F.fr('Tipo', F.sel('el.kind', e.kind, Object.entries(DOORS), 'Tipo di porta o apertura')) + F.fr('Larghezza', F.num('el.w', e.w, '↔', 'min=".3"')) + F.fr('Rotazione', F.num('el.rot', e.rot, '°')) + (isOpening(e) ? F.fr('Da terra', F.num('el.sill', openingSize(e).sill, 'm', 'min="0"')) + F.fr('Altezza', F.num('el.tall', openingSize(e).tall, 'm', 'min=".1"')) + F.chk('el.pass', passable(e), 'Ci si può passare') : F.chk('el.flip', e.flip, 'Apri dall’altro lato') + F.chk('el.hinge', e.hinge, 'Cardini a destra')); if (e.type === 'text') h += F.fr('Dimensione', F.num('el.size', e.size, 'T', 'min=".2"')) + F.fr('Rotazione', F.num('el.rot', e.rot, '°')); }
     if (e.type !== 'text') h += F.chk('el.showLabel', labelShown(e, p.settings), 'Mostra il nome sulla mappa');
@@ -541,6 +560,11 @@ function renderPanel() {
   }
   const r = $('#right'), key = [...S.sel].join() + '|' + (s.length ? '' : lvl().id), y = r.dataset.key === key ? r.scrollTop : 0; r.innerHTML = h; if (innerWidth < 980 && r.dataset.key && r.dataset.key !== key) document.body.classList.toggle('noR', !s.length); r.dataset.key = key; r.scrollTop = y;
 }
+/* Angoli curvi per tutto il corridoio. Con raggi diversi il campo resta vuoto: scrivendo un valore si uniformano. */
+function cornerFields(e) {
+  const R = e.pts.slice(1, -1).map(q => q[2] || 0); if (!R.length) return ''; const same = R.every(r => r === R[0]);
+  return F.chk('cor.curve', R.every(r => r > 0), 'Angoli curvi') + (R.some(r => r > 0) ? F.fr('Raggio', F.num('cor.r', same ? R[0] : '', '◜', 'min="0"')) : '');
+}
 function setField(k, v, input) {
   const p = P(), e = selEls()[0], [a, ...r] = k.split('.'); if (input.type === 'number') { if (v === '' || !Number.isFinite(+v)) return; v = +v; if (input.min !== '' && v < +input.min) return; } if (input.type === 'range') v = +v; if (input.type === 'checkbox') v = input.checked;
   if (a === 'prj') p.name = v; else if (a === 'lvl') lvl()[r[0]] = v; else if (a === 'set') p.settings[r[0]] = v; else if (a === 'opt') { S.opt[r[0]] = +v; saveOpen(); return; }
@@ -548,6 +572,7 @@ function setField(k, v, input) {
   else if (a === 'multi') return; else if (a === 'ann') { const o = r.slice(0, -1).reduce((o, x) => o[x], e.ann); o[r.at(-1)] = v; }
   else if (a === 'box') { const b = { [r[0]]: v }; if (SHAPES[e.shape]?.ratio && (r[0] === 'w' || r[0] === 'h')) b.w = b.h = v; setBox(e, b); }
   else if (a === 'shape') { if (v === 'free') return; delete e.pts; e.shape = v; e.smooth = false; if (SHAPES[v].ratio) setBox(e, { w: Math.max(e.w, e.h), h: Math.max(e.w, e.h) }); }
+  else if (a === 'cor') { const n = r[0] === 'curve' ? (v ? cornerRadius(e) : 0) : v; e.pts = e.pts.map((q, i) => n > 0 && isCorner(e.pts, i) ? [q[0], q[1], r[0] === 'curve' && q[2] > 0 ? q[2] : n] : [q[0], q[1]]); }
   else if (a === 'end') { if (r[1] === 'level') { const o = e[r[0] === 'a' ? 'b' : 'a']; if (o.level === v) o.level = e[r[0]].level; } e[r[0]][r[1]] = v; e.level = e.a.level; }
   else if (r[0] === 'showLabel') selEls().forEach(x => setLabel(x, p.settings, v)); else if (r[0] === 'color') selEls().forEach(x => x.color = v); else e[r[0]] = v;
   changed(true);
@@ -566,7 +591,7 @@ $('#right').onclick = e => {
   if (d.go) return goto(byId(d.go)); if (d.col !== undefined) { selEls().forEach(x => x.color = d.col || null); return done(); }
   if (d.add) { el.ann[d.add].push(d.add === 'fields' ? { name: '', note: '' } : { name: '', qty: 1, note: '' }); changed(); return $(`#right [data-k="ann.${d.add}.${el.ann[d.add].length - 1}.name"]`)?.focus(); }
   if (d.del) { const [k, i] = d.del.split('.'); el.ann[k].splice(+i, 1); return done(); }
-  if (d.pin) { const [kind, k, i] = d.pin.split('.'), r = el.ann[k][+i], c = el.type === 'room' ? roomCenter(el) : [(el.pts[0][0] + el.pts[1][0]) / 2, (el.pts[0][1] + el.pts[1][1]) / 2], n = markersIn(P(), el).length, id = uid(); let q = [c[0] + (n % 4 - 1.5) * 1.2, c[1] + 1.5 + Math.floor(n / 4) * 1.2]; if (spaceAt(P(), el.level, q) !== el) q = c; P().els.push({ id, type: 'marker', kind, level: el.level, name: r.name || MARKERS[kind].label, color: null, rot: 0, x: q[0], y: q[1], ann: { ...newAnn(), desc: r.note || '', ...(r.asset && { asset: r.asset }) } }); done(); return toast(`“${r.name || MARKERS[kind].label}” aggiunto alla mappa: trascinalo dove serve.`); }
+  if (d.pin) { const [kind, k, i] = d.pin.split('.'), r = el.ann[k][+i], c = el.type === 'room' ? roomCenter(el) : el.pts.some(q => q[2] > 0) ? corridorLine(el)[corridorLine(el).length >> 1] : [(el.pts[0][0] + el.pts[1][0]) / 2, (el.pts[0][1] + el.pts[1][1]) / 2], n = markersIn(P(), el).length, id = uid(); let q = [c[0] + (n % 4 - 1.5) * 1.2, c[1] + 1.5 + Math.floor(n / 4) * 1.2]; if (spaceAt(P(), el.level, q) !== el) q = c; P().els.push({ id, type: 'marker', kind, level: el.level, name: r.name || MARKERS[kind].label, color: null, rot: 0, x: q[0], y: q[1], ann: { ...newAnn(), desc: r.note || '', ...(r.asset && { asset: r.asset }) } }); done(); return toast(`“${r.name || MARKERS[kind].label}” aggiunto alla mappa: trascinalo dove serve.`); }
   ({ del: removeSel, dup: duplicate, verts: () => { if (S.mode === 'iso') setMode('plan'); editVerts(el); }, other: () => { const o = el.a.level === lvl().id ? el.b : el.a; activate(o.level); select([el.id]); } })[d.act]?.();
 };
 /* ---------- Asset: tag nei testi e libreria ---------- */
@@ -690,7 +715,7 @@ function exportDialog() {
   prev();
 }
 function help() {
-  const K = [...TOOLS.filter(t => t !== '-').map(t => [t[2], t[3]]), ['Pianta / Esploso', 'E'], ['Livello sopra / sotto', 'Pag↑ Pag↓'], ['Sposta la vista', 'Spazio + trascina'], ['Zoom', '⌘ + rotella'], ['Adatta alla vista', '1'], ['Senza aggancio', '⌥ mentre trascini'], ['Proporzioni, angoli a 45°', '⇧ mentre trascini'], ['Modifica vertici', 'Doppio clic'], ['Duplica', '⌘D'], ['Copia, incolla', '⌘C ⌘V'], ['Annulla, ripeti', '⌘Z ⇧⌘Z'], ['Elimina', '⌫'], ['Esporta', '⌘E'], ['Nomi di tutti gli oggetti', 'N'], ['Asset di gioco', 'A'], ['Tagga un asset', '@ in un testo']];
+  const K = [...TOOLS.filter(t => t !== '-').map(t => [t[2], t[3]]), ['Pianta / Esploso', 'E'], ['Livello sopra / sotto', 'Pag↑ Pag↓'], ['Sposta la vista', 'Spazio + trascina'], ['Zoom', '⌘ + rotella'], ['Adatta alla vista', '1'], ['Senza aggancio', '⌥ mentre trascini'], ['Proporzioni, angoli a 45°', '⇧ mentre trascini'], ['Modifica vertici', 'Doppio clic'], ['Dirama o curva un corridoio', 'Clic su un vertice'], ['Duplica', '⌘D'], ['Copia, incolla', '⌘C ⌘V'], ['Annulla, ripeti', '⌘Z ⇧⌘Z'], ['Elimina', '⌫'], ['Esporta', '⌘E'], ['Nomi di tutti gli oggetti', 'N'], ['Asset di gioco', 'A'], ['Tagga un asset', '@ in un testo']];
   dialog('Scorciatoie', `<div class="keys">${K.map(([a, b]) => `<div><span>${a}</span><b>${keys(b)}</b></div>`).join('')}</div><p style="margin-top:14px">Le mappe si salvano da sole in questo browser. Usa “Salva file” per conservarne una copia o spostarla su un altro computer.</p>`);
 }
 

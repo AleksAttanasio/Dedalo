@@ -30,7 +30,7 @@ Anche `label` e `noLabel` sono facoltativi: `label` mostra il nome dell'oggetto 
 | `room` | `x`, `y`, `w`, `h`, `shape`; per le forme libere `pts` (da 0 a 1 rispetto al riquadro) e `smooth` |
 | `area` | `kind` e gli stessi campi di `room` |
 | `path` | `kind`, `pts`, `w`, `smooth`; il verso di `pts` è quello della freccia |
-| `corridor`, `wall` | `pts` (elenco di `[x, y]`), `w` |
+| `corridor`, `wall` | `pts` (elenco di `[x, y]`), `w`; nei corridoi una svolta curva è `[x, y, raggio]`, con il raggio in celle misurato sulla mezzeria |
 | `door` | `kind`, `x`, `y`, `w`; per `window` e `hole` anche `sill`, `tall` e `pass` |
 | `stair` | `kind`, `w`, estremi `a` e `b` con `level`, `x`, `y` |
 | `marker` | `kind`, `x`, `y` |

@@ -235,6 +235,7 @@ function sanitizeProject(d) {
   p.els = d.els.filter(e => {
     if (!e || !TYPES[e.type] || !ids.has(String(e.level))) return false;
     if (e.color && !/^#[0-9a-f]{6}$/i.test(e.color)) e.color = null;
+    if (e.type === 'corridor' && Array.isArray(e.pts) && e.pts.every(pt)) e.pts = e.pts.map(([x, y, r]) => Number.isFinite(r) && r > 0 ? [x, y, r] : [x, y]);
     if (isGround(e) && !Object.hasOwn(e.type === 'area' ? AREAS : PATHS, e.kind)) return false;
     if (isBox(e)) return [e.x, e.y, e.w, e.h].every(Number.isFinite) && e.w > 0 && e.h > 0 && (SHAPES[e.shape] || (Array.isArray(e.pts) && e.pts.length > 2 && e.pts.every(pt)));
     if (e.type === 'corridor' || e.type === 'wall' || e.type === 'path') return Array.isArray(e.pts) && e.pts.length > 1 && e.pts.every(pt) && e.w > 0;
@@ -320,6 +321,42 @@ function toWorld(el, pts) {
 const roomVerts = el => toWorld(el, unitPts(el));
 const roomPoly = el => geo.memo('p' + el.id, () => { const v = roomVerts(el); return el.smooth ? smoothClosed(v) : v; });
 const pathLine = el => geo.memo('q' + el.id, () => el.smooth && el.pts.length > 2 ? smoothOpen(el.pts) : el.pts);
+/* ---------- Corridoi ----------
+   Il terzo valore facoltativo di un vertice, [x, y, r], è il raggio con cui il corridoio lo curva. Gli estremi non si curvano. */
+const isCorner = (pts, i) => i > 0 && i < pts.length - 1;
+const cornerRadius = e => Math.max(1, e.w * 1.5);
+/* Geometria di una svolta: raggio effettivo e massimo, punti di tangenza, distanza dal vertice alla curva (k per unità di raggio). null se il corridoio lì è dritto. */
+function cornerAt(pts, i) {
+  if (!isCorner(pts, i)) return null;
+  const V = pts[i], arm = j => { const L = dist(pts[j], V); return { u: [(pts[j][0] - V[0]) / L, (pts[j][1] - V[1]) / L], L: isCorner(pts, j) && pts[j][2] > 0 ? L / 2 : L }; };
+  if (dist(pts[i - 1], V) < 1e-6 || dist(pts[i + 1], V) < 1e-6) return null;
+  const a = arm(i - 1), b = arm(i + 1), half = Math.acos(clamp(a.u[0] * b.u[0] + a.u[1] * b.u[1], -1, 1)) / 2; if (half < .02 || half > Math.PI / 2 - .01) return null;
+  const max = Math.min(a.L, b.L) * Math.tan(half), r = Math.min(V[2] || 0, max), t = r / Math.tan(half), m = Math.hypot(a.u[0] + b.u[0], a.u[1] + b.u[1]);
+  return { r, max, half, k: 1 / Math.sin(half) - 1, dir: [(a.u[0] + b.u[0]) / m, (a.u[1] + b.u[1]) / m], from: [V[0] + a.u[0] * t, V[1] + a.u[1] * t], to: [V[0] + b.u[0] * t, V[1] + b.u[1] * t] };
+}
+/* Mezzeria del corridoio, con le svolte curvate. */
+const corridorLine = el => geo.memo('k' + el.id, () => {
+  if (!el.pts.some(q => q[2] > 0)) return el.pts; const out = [], push = q => { if (!out.length || dist(q, out.at(-1)) > 1e-6) out.push(q); };
+  el.pts.forEach((V, i) => {
+    const c = V[2] > 0 && cornerAt(el.pts, i); if (!c || c.r < .01) return push([V[0], V[1]]);
+    const d = c.r / Math.sin(c.half), o = [V[0] + c.dir[0] * d, V[1] + c.dir[1] * d], a = [c.from[0] - o[0], c.from[1] - o[1]], turn = Math.PI - 2 * c.half, side = Math.sign(a[0] * (c.to[1] - o[1]) - a[1] * (c.to[0] - o[0])), n = Math.max(3, Math.ceil(turn / .12));
+    push(c.from); for (let j = 1; j < n; j++) { const [x, y] = rotate(...a, side * turn * j / n); push([o[0] + x, o[1] + y]); } push(c.to);
+  });
+  return out;
+});
+/* Tratti dritti del corridoio, senza le curve. */
+const corridorRuns = el => el.pts.slice(1).map((b, i) => { const a = el.pts[i], c = a[2] > 0 && cornerAt(el.pts, i), d = b[2] > 0 && cornerAt(el.pts, i + 1); return [c ? c.to : a, d ? d.from : b]; });
+/* Estremi di altri corridoi appoggiati su un vertice o su un estremo: [{o, i}] */
+const branchesAt = (p, el, V) => levelEls(p, el.level).filter(o => o.type === 'corridor' && o !== el).flatMap(o => [0, o.pts.length - 1].filter(i => dist(o.pts[i], V) < 1e-3).map(i => ({ o, i })));
+/* Linee che formano il corridoio: la mezzeria e, dove una svolta curva ha una diramazione, anche l'angolo vivo da cui questa parte. */
+const corridorLines = (p, el) => geo.memo('j' + el.id, () => [corridorLine(el), ...el.pts.flatMap((V, i) => { const c = V[2] > 0 && cornerAt(el.pts, i); return c && c.r >= .01 && branchesAt(p, el, V).length ? [[c.from, V, c.to]] : []; })]);
+const corridorDist = (p, el, q) => Math.min(...corridorLines(p, el).map(l => lineDist(q, l)));
+/* Due corridoi che condividono un estremo formano un angolo continuo: [{a, b, pts, w}]. Dentro una stanza non serve. */
+const corridorJoins = (p, lid) => geo.memo('J' + lid, () => {
+  const out = [], E = levelEls(p, lid).filter(e => e.type === 'corridor').flatMap(e => { const l = corridorLine(e); return l.length < 2 ? [] : [{ e, q: l[0], r: l[1] }, { e, q: l.at(-1), r: l.at(-2) }]; });
+  E.forEach((a, i) => { for (const b of E.slice(i + 1)) if (dist(a.q, b.q) < 1e-3 && !levelEls(p, lid).some(o => o.type === 'room' && touches(p, a.e, a.q, o))) out.push({ a: a.e, b: b.e, pts: [a.r, a.q, b.r], w: Math.min(a.e.w, b.e.w) }); });
+  return out;
+});
 const lineLength = pts => pts.reduce((s, q, i) => i ? s + dist(q, pts[i - 1]) : 0, 0);
 /* Punto interno più "largo": serve per piazzare il nome anche in stanze concave. */
 const roomCenter = el => geo.memo('c' + el.id, () => {
@@ -368,11 +405,11 @@ function nearestWall(p, lid, pt) {
     if (e.type === 'room') { const P = roomPoly(e); P.forEach((a, i) => seg(a, P[(i + 1) % P.length])); }
     else if (e.type === 'wall') for (let i = 1; i < e.pts.length; i++) seg(e.pts[i - 1], e.pts[i]);
     else if (e.type === 'corridor') {
-      for (let i = 1; i < e.pts.length; i++) {
-        const [a, b] = [e.pts[i - 1], e.pts[i]], L = dist(a, b) || 1, nx = -(b[1] - a[1]) / L * e.w / 2, ny = (b[0] - a[0]) / L * e.w / 2;
+      for (const l of corridorLines(p, e)) for (let i = 1; i < l.length; i++) {
+        const [a, b] = [l[i - 1], l[i]], L = dist(a, b) || 1, nx = -(b[1] - a[1]) / L * e.w / 2, ny = (b[0] - a[0]) / L * e.w / 2;
         seg([a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny]); seg([a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny]);
       }
-      for (const [a, b] of [[e.pts[0], e.pts[1]], [e.pts.at(-1), e.pts.at(-2)]]) {
+      for (const [a, b] of lineEnds(corridorLine(e))) {
         const L = dist(a, b) || 1, nx = -(b[1] - a[1]) / L * e.w / 2, ny = (b[0] - a[0]) / L * e.w / 2; seg([a[0] + nx, a[1] + ny], [a[0] - nx, a[1] - ny]);
       }
     }
@@ -392,13 +429,13 @@ function openingShape(e, depth) {
   const j = Math.min(.22, e.w * .12); return [[-x, -y], [x - j, -y], [x, -y * .4], [x - j * .8, y * .15], [x - j * .1, y * .6], [x - j * .6, y], [-x + j * .9, y], [-x + j * .2, y * .45], [-x + j, 0], [-x + j * .3, -y * .5]];
 }
 const roomAt = (p, lid, pt) => levelEls(p, lid).findLast(e => e.type === 'room' && inPoly(pt, roomPoly(e)));
-const spaceAt = (p, lid, pt) => roomAt(p, lid, pt) || levelEls(p, lid).findLast(e => e.type === 'corridor' && lineDist(pt, e.pts) <= e.w / 2);
+const spaceAt = (p, lid, pt) => roomAt(p, lid, pt) || levelEls(p, lid).findLast(e => e.type === 'corridor' && corridorDist(p, e, pt) <= e.w / 2);
 const markersIn = (p, el) => levelEls(p, el.level).filter(m => m.type === 'marker' && spaceAt(p, el.level, [m.x, m.y]) === el);
 /* Zone e tracciati che toccano una stanza o un corridoio. */
 const groundIn = (p, el) => levelEls(p, el.level).filter(isGround).filter(g => {
-  const inside = q => el.type === 'room' ? inPoly(q, roomPoly(el)) : lineDist(q, el.pts) <= el.w / 2;
+  const inside = q => el.type === 'room' ? inPoly(q, roomPoly(el)) : corridorDist(p, el, q) <= el.w / 2;
   if (g.type === 'path') { const L = pathLine(g); return L.some((q, i) => { if (!i) return inside(q); const a = L[i - 1], n = Math.ceil(dist(a, q) / .5); for (let k = 1; k <= n; k++) if (inside([a[0] + (q[0] - a[0]) * k / n, a[1] + (q[1] - a[1]) * k / n])) return true; return false; }); }
-  return inside(roomCenter(g)) || roomPoly(g).some(inside) || (el.type === 'room' ? inPoly(roomCenter(el), roomPoly(g)) : el.pts.some(q => inPoly(q, roomPoly(g))));
+  return inside(roomCenter(g)) || roomPoly(g).some(inside) || (el.type === 'room' ? inPoly(roomCenter(el), roomPoly(g)) : corridorLine(el).some(q => inPoly(q, roomPoly(g))));
 });
 
 /* Punti della stanza da mostrare in ciascuna lista. Quelli con lo stesso nome di una voce della lista sono la voce stessa, già collocata: non si ripetono. */
@@ -412,20 +449,21 @@ function placedIn(p, el, k) {
 function touches(p, el, pt, other) {
   const t = p.settings.wall;
   if (other.type === 'room') { const P = roomPoly(other); return inPoly(pt, P) || lineDist(pt, P, true) <= t; }
-  return other.type === 'corridor' && lineDist(pt, other.pts) <= other.w / 2 + t;
+  return other.type === 'corridor' && corridorDist(p, other, pt) <= other.w / 2 + t;
 }
-/* 0 = chiuso; altrimenti quanto prolungare il corridoio perché entrambi i lati raggiungano lo spazio collegato, anche in diagonale. */
-const corridorOpen = (p, el) => geo.memo('o' + el.id, () => [[el.pts[0], el.pts[1]], [el.pts.at(-1), el.pts.at(-2)]].map(([q, r]) => {
-  const o = levelEls(p, el.level).findLast(o => o !== el && touches(p, el, q, o)); if (!o) return 0;
+/* 0 = chiuso, anche quando parte dalla mezzeria di un altro corridoio, che ne apre da sé il muro; altrimenti quanto prolungare il corridoio perché entrambi i lati raggiungano lo spazio collegato, anche in diagonale. */
+const lineEnds = l => [[l[0], l[1]], [l.at(-1), l.at(-2)]];
+const corridorOpen = (p, el) => geo.memo('o' + el.id, () => lineEnds(corridorLine(el)).map(([q, r]) => {
+  const T = levelEls(p, el.level).filter(o => o !== el && touches(p, el, q, o)), o = T.at(-1); if (!o || (T.every(o => o.type === 'corridor') && T.some(o => corridorDist(p, o, q) < 1e-3))) return 0;
   const t = p.settings.wall, L = dist(q, r) || 1, ux = (q[0] - r[0]) / L, uy = (q[1] - r[1]) / L, h = el.w / 2;
-  const inside = d => [-h, h].every(s => { const c = [q[0] + ux * d - uy * s, q[1] + uy * d + ux * s]; return o.type === 'room' ? inPoly(c, roomPoly(o)) : lineDist(c, o.pts) <= o.w / 2; });
+  const inside = d => [-h, h].every(s => { const c = [q[0] + ux * d - uy * s, q[1] + uy * d + ux * s]; return o.type === 'room' ? inPoly(c, roomPoly(o)) : corridorDist(p, o, c) <= o.w / 2; });
   for (let d = 0; d <= el.w * 2; d += .1) if (inside(d)) return d + t; return t;
 }));
 
 /* Spazi collegati a una stanza o a un corridoio: [{el, via}] */
 function connections(p, el) {
   const out = new Map(), add = (o, via) => { if (o && o !== el && !out.has(o.id)) out.set(o.id, { el: o, via }); };
-  const near = (s, pt) => s.type === 'room' ? inPoly(pt, roomPoly(s)) || lineDist(pt, roomPoly(s), true) < .3 : lineDist(pt, s.pts) < s.w / 2 + .3;
+  const near = (s, pt) => s.type === 'room' ? inPoly(pt, roomPoly(s)) || lineDist(pt, roomPoly(s), true) < .3 : corridorDist(p, s, pt) < s.w / 2 + .3;
   const L = levelEls(p, el.level), spaces = L.filter(e => e.type === 'room' || e.type === 'corridor');
   for (const o of spaces) {
     if (o === el) continue;

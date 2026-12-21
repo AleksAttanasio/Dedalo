@@ -43,6 +43,7 @@ Sulle tastiere Windows italiane `[` e `]` richiedono AltGr e la scorciatoia non 
 | Chiudi la forma | `Invio` | `Invio` |
 | Annulla la forma | `Esc` | `Esc` |
 | Rimuovi un vertice | `⌥` clic | `Alt` clic |
+| Dirama o curva un corridoio | Clic su un vertice | Clic su un vertice |
 
 ## Vista
 
