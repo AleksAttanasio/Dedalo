@@ -5,7 +5,7 @@ const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
 const KEY = 'dedalo.v1';
 const S = {
   open: [], cur: null, sel: new Set(), tool: 'select', mode: 'plan', edit: null, draft: null, drag: null, hover: null, clip: null, space: false, q: '', closed: new Set(), rename: null, anim: 0,
-  opt: { shape: 'rect', width: 2, wall: .25, stair: 'stairs', dest: 'down', stairW: 2, marker: 'enemy', door: 'door', opening: 'window', openingW: 1.5, smooth: true, snap: .5, keep: false },
+  opt: { shape: 'rect', width: 2, wall: .25, stair: 'stairs', dest: 'down', stairW: 2, marker: 'enemy', door: 'door', opening: 'window', openingW: 1.5, smooth: true, area: 'water', areaDraw: 'free', areaSmooth: true, path: 'road', pathDraw: 'free', pathSmooth: true, pathW: 2, snap: .5, keep: false },
   ui: {}, hist: {}
 };
 const P = () => S.open.find(p => p.id === S.cur), U = () => S.ui[S.cur] ||= { active: P().levels.at(-1).id, plan: null, iso: null };
@@ -107,7 +107,7 @@ function dimension(v, x, y, s) { v.screen(ctx); ctx.font = `600 11px ${FONT}`; c
 function paintDraft(v, T) {
   const d = S.draft, g = S.drag, p = P(), z = v.cam.zoom; ctx.setLineDash([]);
   if (g?.k === 'marquee') { v.screen(ctx); const [a, b] = v.toScreen(...g.w0), [c, e] = v.toScreen(...g.w); ctx.fillStyle = 'rgba(143,92,255,.14)'; ctx.strokeStyle = ACCENT; ctx.lineWidth = 1; ctx.fillRect(a, b, c - a, e - b); ctx.strokeRect(a, b, c - a, e - b); }
-  if (g && ['resize', 'move', 'rotate'].includes(g.k) && S.sel.size === 1) { const e = selEls()[0]; if (e.type === 'room' && g.k !== 'move') { const b = boundsOf(roomPoly(e)); dimension(v, b.x + b.w / 2, b.y + b.h, g.k === 'rotate' ? `${Math.round(e.rot)}°` : sizeLabel(p, e.w, e.h)); } }
+  if (g && ['resize', 'move', 'rotate'].includes(g.k) && S.sel.size === 1) { const e = selEls()[0]; if (isBox(e) && g.k !== 'move') { const b = boundsOf(roomPoly(e)); dimension(v, b.x + b.w / 2, b.y + b.h, g.k === 'rotate' ? `${Math.round(e.rot)}°` : sizeLabel(p, e.w, e.h)); } }
   if (!d) {
     const w = S.pointer; if (!w || S.drag) return; v.apply(ctx);
     if (S.tool === 'door' || S.tool === 'opening') { const n = doorSpot(w), k = S.tool === 'opening' ? S.opt.openingW : 1.5; ctx.save(); ctx.translate(...n.q); ctx.rotate(n.rot * Math.PI / 180); ctx.fillStyle = ACCENT; ctx.globalAlpha = n.d < 1 ? .9 : .4; ctx.fillRect(-k / 2, -.18, k, .36); ctx.restore(); }
@@ -116,10 +116,10 @@ function paintDraft(v, T) {
     return;
   }
   v.apply(ctx); ctx.strokeStyle = ACCENT; ctx.fillStyle = 'rgba(143,92,255,.22)'; ctx.lineWidth = 2 / z; ctx.lineJoin = 'round';
-  if (d.k === 'box') { trace(ctx, toWorld(d, SHAPES[S.opt.shape].pts), true); ctx.fill(); ctx.stroke(); dimension(v, d.x + d.w / 2, d.y + d.h, sizeLabel(p, d.w, d.h)); }
-  if (d.k === 'free') { trace(ctx, d.pts, true); ctx.fill(); ctx.stroke(); }
+  if (d.k === 'box') { trace(ctx, toWorld(d, SHAPES[boxShape()].pts), true); ctx.fill(); ctx.stroke(); dimension(v, d.x + d.w / 2, d.y + d.h, sizeLabel(p, d.w, d.h)); }
+  if (d.k === 'free') { trace(ctx, d.pts, !d.w); if (d.w) { ctx.lineWidth = d.w; ctx.strokeStyle = 'rgba(143,92,255,.35)'; ctx.stroke(); ctx.lineWidth = 2 / z; ctx.strokeStyle = ACCENT; } else ctx.fill(); ctx.stroke(); }
   if (d.k === 'pen') { const P2 = [...d.pts, d.cur]; trace(ctx, d.smooth && P2.length > 2 ? smoothClosed(P2) : P2, P2.length > 2); ctx.fill(); ctx.stroke(); v.screen(ctx); d.pts.forEach((q, i) => knob(...v.toScreen(...q), i ? 3.5 : 5.5)); dimension(v, ...d.cur, `${num(dist(d.pts.at(-1), d.cur) * p.settings.metres)} m`); }
-  if (d.k === 'line') { trace(ctx, [...d.pts, d.cur]); ctx.lineWidth = d.w; ctx.lineJoin = 'miter'; ctx.strokeStyle = 'rgba(143,92,255,.35)'; ctx.stroke(); ctx.lineWidth = 2 / z; ctx.strokeStyle = ACCENT; ctx.stroke(); v.screen(ctx); d.pts.forEach(q => knob(...v.toScreen(...q), 3.5)); dimension(v, ...d.cur, `${num(dist(d.pts.at(-1), d.cur) * p.settings.metres)} m`); }
+  if (d.k === 'line') { const P2 = [...d.pts, d.cur]; trace(ctx, d.smooth && P2.length > 2 ? smoothOpen(P2) : P2); ctx.lineWidth = d.w; ctx.lineJoin = 'miter'; ctx.strokeStyle = 'rgba(143,92,255,.35)'; ctx.stroke(); ctx.lineWidth = 2 / z; ctx.strokeStyle = ACCENT; ctx.stroke(); v.screen(ctx); d.pts.forEach(q => knob(...v.toScreen(...q), 3.5)); dimension(v, ...d.cur, `${num(dist(d.pts.at(-1), d.cur) * p.settings.metres)} m`); }
   if (d.k === 'stair') {
     const e = { type: 'stair', kind: S.opt.stair, w: S.opt.stairW, a: { x: d.a[0], y: d.a[1] }, b: { x: d.b[0], y: d.b[1] } }; trace(ctx, stairQuad(e), true); ctx.fill(); ctx.stroke(); v.screen(ctx);
     knob(...v.toScreen(...d.a), 5); knob(...v.toScreen(...d.b), 5); dimension(v, ...d.b, `Fine: ${destName()}`);
@@ -129,18 +129,18 @@ function knob(x, y, r = 4.5, fill = '#fff') { ctx.beginPath(); ctx.arc(x, y, r, 
 function handles(v) {
   if (S.tool !== 'select' || S.sel.size !== 1) return []; const e = selEls()[0]; if (!e || !usable(e) || lvl().locked || !lvl().visible || !onLevel(e, lvl().id)) return [];
   const verts = (V, closed) => [...V.slice(0, closed ? undefined : -1).map((q, i) => { const r = V[(i + 1) % V.length]; return { k: 'mid', i, x: (q[0] + r[0]) / 2, y: (q[1] + r[1]) / 2, small: 1 }; }), ...V.map((q, i) => ({ k: 'vert', i, x: q[0], y: q[1] }))];
-  if (e.type === 'room') {
+  if (isBox(e)) {
     if (S.edit === e.id) return verts(roomVerts(e), true);
     const H = []; for (const [hx, hy] of [[0, -1], [1, 0], [0, 1], [-1, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [x, y] = toWorld(e, [[(hx + 1) / 2, (hy + 1) / 2]])[0]; if ((hx && hy) || Math.min(e.w, e.h) * v.cam.zoom > 46) H.push({ k: 'size', hx, hy, x, y }); }
     const o = 24 / v.cam.zoom, [x, y] = toWorld(e, [[.5, -o / e.h]])[0]; H.unshift({ k: 'rot', x, y, rot: 1 }); return H;
   }
-  if (e.type === 'corridor' || e.type === 'wall') return verts(e.pts);
+  if (e.type === 'corridor' || e.type === 'wall' || e.type === 'path') return verts(e.pts);
   if (e.type === 'stair') return (STAIRS[e.kind].run ? ['a', 'b'] : ['a', 'b'].filter(k => e[k].level === lvl().id)).map(k => ({ k: 'end', end: k, x: e[k].x, y: e[k].y }));
   return [];
 }
 function paintHandles(v) {
   const H = handles(v), e = selEls()[0]; v.screen(ctx); ctx.setLineDash([]);
-  if (e?.type === 'room' && H.length && S.edit !== e.id && (e.shape !== 'rect' && e.shape !== 'square')) { trace(ctx, toWorld(e, SHAPES.rect.pts).map(q => v.toScreen(...q)), true); ctx.strokeStyle = 'rgba(143,92,255,.7)'; ctx.lineWidth = 1; ctx.stroke(); }
+  if (e && isBox(e) && H.length && S.edit !== e.id && (e.shape !== 'rect' && e.shape !== 'square')) { trace(ctx, toWorld(e, SHAPES.rect.pts).map(q => v.toScreen(...q)), true); ctx.strokeStyle = 'rgba(143,92,255,.7)'; ctx.lineWidth = 1; ctx.stroke(); }
   for (const h of H) { const [x, y] = v.toScreen(h.x, h.y); if (h.rot) { const [a, b] = v.toScreen(...toWorld(e, [[.5, 0]])[0]); trace(ctx, [[a, b], [x, y]]); ctx.strokeStyle = ACCENT; ctx.lineWidth = 1; ctx.stroke(); } knob(x, y, h.small ? 3 : 4.5, h.rot ? ACCENT : h.small ? '#b79bff' : '#fff'); }
 }
 function gizmo(v) {
@@ -169,7 +169,7 @@ function hit(w, z, lid = lvl().id) {
   return (P().settings.markers && pick('marker', e => dist(w, [e.x, e.y]) < r)) || pick('text', e => { const [x, y] = rotate(w[0] - e.x, w[1] - e.y, -(e.rot || 0) * Math.PI / 180); return Math.abs(x) < textWidth(e) / 2 + pt && Math.abs(y) < e.size * .7; })
     || pick('door', e => { const [x, y] = rotate(w[0] - e.x, w[1] - e.y, -e.rot * Math.PI / 180); return Math.abs(x) < e.w / 2 && Math.abs(y) < Math.max(.3, 7 / z); })
     || pick('stair', e => STAIRS[e.kind].run ? inPoly(w, stairQuad(e)) : stairEnds(e, lid).some(q => Math.abs(w[0] - q.x) < e.w / 2 && Math.abs(w[1] - q.y) < e.w / 2))
-    || pick('wall', e => lineDist(w, e.pts) < e.w / 2 + pt) || pick('room', e => inPoly(w, roomPoly(e))) || pick('corridor', e => lineDist(w, e.pts) < e.w / 2);
+    || pick('wall', e => lineDist(w, e.pts) < e.w / 2 + pt) || pick('path', e => lineDist(w, pathLine(e)) < e.w / 2 + pt) || pick('area', e => inPoly(w, roomPoly(e))) || pick('room', e => inPoly(w, roomPoly(e))) || pick('corridor', e => lineDist(w, e.pts) < e.w / 2);
 }
 function hitIso(x, y) {
   const p = P(), v = view(), hs = levelHeights(p, cam().spread);
@@ -188,12 +188,19 @@ function carried(el, skip) {
     if ((o.type === 'marker' && spaceAt(p, L, [o.x, o.y]) === el) || (o.type === 'text' && inPoly([o.x, o.y], poly))) out.push({ o, k: 'xy', p: [o.x, o.y] });
     else if (o.type === 'door' && lineDist([o.x, o.y], poly, true) < .3) out.push({ o, k: 'door', p: [o.x, o.y], rot: o.rot });
     else if (o.type === 'corridor') for (const i of [0, o.pts.length - 1]) { if (touches(p, o, o.pts[i], el)) out.push({ o, k: 'pt', i, p: [...o.pts[i]] }); }
+    /* Zone e tracciati seguono solo la stanza che li contiene per intero. */
+    else if (isGround(o)) { if ((o.type === 'area' ? roomPoly(o) : pathLine(o)).every(q => inPoly(q, poly) || lineDist(q, poly, true) < .3)) out.push({ o, k: 'ground', p: [o.x, o.y], s: clone(o) }); }
     else if (o.type === 'stair') { const k = ['a', 'b'].find(k => o[k].level === L && spaceAt(p, L, [o[k].x, o[k].y]) === el); if (k) out.push({ o, k: 'stair', p: [o[k].x, o[k].y], s: clone(o) }); }
   }
   return out;
 }
 function carry(list, f, drot = 0) {
-  for (const c of list) { const [x, y] = f(c.p); if (c.k === 'xy') Object.assign(c.o, { x, y }); else if (c.k === 'door') Object.assign(c.o, { x, y, rot: c.rot + drot }); else if (c.k === 'pt') c.o.pts[c.i] = [x, y]; else shift(c.o, c.s, snapV(x - c.p[0]), snapV(y - c.p[1])); }
+  for (const c of list) { if (c.k === 'ground') { carryGround(c.o, c.s, f, drot); continue; } const [x, y] = f(c.p); if (c.k === 'xy') Object.assign(c.o, { x, y }); else if (c.k === 'door') Object.assign(c.o, { x, y, rot: c.rot + drot }); else if (c.k === 'pt') c.o.pts[c.i] = [x, y]; else shift(c.o, c.s, snapV(x - c.p[0]), snapV(y - c.p[1])); }
+}
+function carryGround(o, s, f, drot) {
+  if (o.type === 'path') { o.pts = s.pts.map(f); return; }
+  const [c, l, r, t, b] = toWorld(s, [[.5, .5], [0, .5], [1, .5], [.5, 0], [.5, 1]]).map(f); let w = dist(l, r), h = dist(t, b); if (SHAPES[s.shape]?.ratio) w = h = Math.min(w, h);
+  Object.assign(o, { x: c[0] - w / 2, y: c[1] - h / 2, w, h, rot: (((s.rot || 0) + drot) % 360 + 360) % 360 });
 }
 function boxMap(a, b) {
   return q => { const [x, y] = rotate(q[0] - a.x - a.w / 2, q[1] - a.y - a.h / 2, -(a.rot || 0) * Math.PI / 180), [i, j] = rotate(x / a.w * b.w, y / a.h * b.h, (b.rot || 0) * Math.PI / 180); return [b.x + b.w / 2 + i, b.y + b.h / 2 + j]; };
@@ -201,13 +208,13 @@ function boxMap(a, b) {
 function reseat(list) { geo.clear(); for (const c of list) if (c.k === 'door') { const n = nearestWall(P(), c.o.level, [c.o.x, c.o.y]); if (n && n.d < .7) { [c.o.x, c.o.y] = n.q; const d = ((n.rot - c.o.rot) % 180 + 270) % 180 - 90; c.o.rot += d; } } }
 function setBox(e, b) { const a = { x: e.x, y: e.y, w: e.w, h: e.h, rot: e.rot }, list = carried(e, new Set()); Object.assign(e, b); carry(list, boxMap(a, e), e.rot - a.rot); reseat(list); }
 function shift(e, o, dx, dy) {
-  if (e.pts && e.type !== 'room') e.pts = o.pts.map(([x, y]) => [x + dx, y + dy]);
+  if (e.pts && !isBox(e)) e.pts = o.pts.map(([x, y]) => [x + dx, y + dy]);
   else if (e.type === 'stair') for (const k of ['a', 'b']) Object.assign(e[k], { x: o[k].x + dx, y: o[k].y + dy });
   else { e.x = o.x + dx; e.y = o.y + dy; }
 }
 function moveSet(els) { const ids = new Set(els.map(e => e.id)), seen = new Set(); return { els: els.map(e => ({ e, o: clone(e) })), list: els.flatMap(e => carried(e, ids)).filter(c => { const k = c.o.id + c.k + (c.i ?? ''); return !seen.has(k) && seen.add(k); }) }; }
 function applyMove(m, dx, dy) { for (const { e, o } of m.els) shift(e, o, dx, dy); carry(m.list, q => [q[0] + dx, q[1] + dy]); }
-const anchorOf = e => e.type === 'stair' ? [e.a.x, e.a.y] : e.pts && e.type !== 'room' ? e.pts[0] : [e.x, e.y];
+const anchorOf = e => e.type === 'stair' ? [e.a.x, e.a.y] : e.pts && !isBox(e) ? e.pts[0] : [e.x, e.y];
 
 function select(ids, add) { if (!add) S.sel.clear(); for (const i of ids) add && S.sel.has(i) ? S.sel.delete(i) : S.sel.add(i); if (S.edit && !(S.sel.size === 1 && S.sel.has(S.edit))) S.edit = null; draw(); refresh(); }
 function setTool(t) { cancelDraft(); if (t !== 'select' && t !== 'hand' && S.mode === 'iso') setMode('plan'); S.tool = t; S.edit = null; if (t !== 'select' && t !== 'hand') { if (!lvl().visible) { lvl().visible = true; done(); toast(`“${lvl().name}” era nascosto: ora è visibile.`); } if (lvl().locked) toast(`“${lvl().name}” è bloccato: sbloccalo per disegnare.`); if ((t === 'marker' || t === 'note') && !P().settings.markers) { P().settings.markers = true; done(); toast('I punti erano nascosti: ora sono visibili.'); } } syncTools(); draw(); cv.focus({ preventScroll: true }); cursor(); }
@@ -224,10 +231,15 @@ function finishStair(a, b) {
   if (!t) { t = newLevel(levelName(up)); up ? p.levels.push(t) : p.levels.unshift(t); toast(`Creato il livello “${t.name}”.`, 'Vai al livello', () => activate(t.id)); }
   const k = S.opt.stair; add('stair', STAIRS[k].label, { kind: k, w: S.opt.stairW, a: { level: lvl().id, x: a[0], y: a[1] }, b: { level: t.id, x: b[0], y: b[1] } });
 }
+/* Come disegna lo strumento attivo: Zona e Tracciato riusano i gesti di stanze e corridoi. */
+const drawAs = () => S.tool === 'area' ? (SHAPES[S.opt.areaDraw] ? 'room' : S.opt.areaDraw) : S.tool === 'path' ? S.opt.pathDraw : S.tool === 'corridor' || S.tool === 'wall' ? 'line' : S.tool;
+const boxShape = () => S.tool === 'area' ? S.opt.areaDraw : S.opt.shape, lineWidth = () => S.tool === 'path' ? S.opt.pathW : S.tool === 'wall' ? S.opt.wall : S.opt.width;
+const addBox = o => S.tool === 'area' ? add('area', AREAS[S.opt.area].label, { kind: S.opt.area, ...o }) : add('room', 'Stanza', o);
+const addPath = (pts, smooth) => add('path', PATHS[S.opt.path].label, { kind: S.opt.path, pts, w: S.opt.pathW, smooth: !!smooth });
 function finishDraft() {
   const d = S.draft; if (!d) return;
-  if (d.k === 'pen') { if (d.pts.length < 3) return cancelDraft(); const e = { smooth: d.smooth }; setRoomVerts(e, d.pts); add('room', 'Stanza', e); }
-  if (d.k === 'line') { if (d.pts.length < 2) return cancelDraft(); S.tool === 'wall' ? add('wall', 'Muro', { pts: d.pts, w: d.w }) : add('corridor', 'Corridoio', { pts: d.pts, w: d.w }); }
+  if (d.k === 'pen') { if (d.pts.length < 3) return cancelDraft(); const e = { smooth: d.smooth }; setRoomVerts(e, d.pts); addBox(e); }
+  if (d.k === 'line') { if (d.pts.length < 2) return cancelDraft(); S.tool === 'path' ? addPath(d.pts, d.smooth) : S.tool === 'wall' ? add('wall', 'Muro', { pts: d.pts, w: d.w }) : add('corridor', 'Corridoio', { pts: d.pts, w: d.w }); }
 }
 const axis = (a, w) => { const dx = Math.abs(w[0] - a[0]), dy = Math.abs(w[1] - a[1]); if (dx > dy * 2) return [w[0], a[1]]; if (dy > dx * 2) return [a[0], w[1]]; const m = Math.max(dx, dy); return [a[0] + Math.sign(w[0] - a[0]) * m, a[1] + Math.sign(w[1] - a[1]) * m]; };
 
@@ -243,7 +255,7 @@ cv.addEventListener('pointerdown', e => {
       const el = selEls()[0];
       if (near.k === 'size' || near.k === 'rot') S.drag = { k: near.k === 'rot' ? 'rotate' : 'resize', h: near, el, o: clone(el), list: carried(el, new Set()) };
       else if (near.k === 'end') S.drag = { k: 'end', el, end: near.end };
-      else { let V = el.type === 'room' ? roomVerts(el) : clone(el.pts); if (e.altKey && near.k === 'vert') { if (V.length > (el.type === 'room' ? 3 : 2)) { V.splice(near.i, 1); el.type === 'room' ? setRoomVerts(el, V) : el.pts = V; done(); } return; } let i = near.i; if (near.k === 'mid') V.splice(++i, 0, [near.x, near.y]); S.drag = { k: 'vert', el, V, i }; }
+      else { let V = isBox(el) ? roomVerts(el) : clone(el.pts); if (e.altKey && near.k === 'vert') { if (V.length > (isBox(el) ? 3 : 2)) { V.splice(near.i, 1); isBox(el) ? setRoomVerts(el, V) : el.pts = V; done(); } return; } let i = near.i; if (near.k === 'mid') V.splice(++i, 0, [near.x, near.y]); S.drag = { k: 'vert', el, V, i }; }
       return cursor();
     }
     const h = L.visible && !L.locked && hit(w, v.cam.zoom);
@@ -254,16 +266,16 @@ cv.addEventListener('pointerdown', e => {
     return;
   }
   if (L.locked) return toast(`“${L.name}” è bloccato: sbloccalo per disegnare.`);
-  const q = snap(w);
-  if (S.tool === 'room') S.drag = { k: 'box', a: q };
-  if (S.tool === 'free') { S.drag = { k: 'free' }; S.draft = { k: 'free', pts: [w] }; }
+  const q = snap(w), how = drawAs();
+  if (how === 'room') S.drag = { k: 'box', a: q };
+  if (how === 'free') { S.drag = { k: 'free' }; S.draft = { k: 'free', pts: [w], w: S.tool === 'path' ? S.opt.pathW : 0 }; }
   if (S.tool === 'stair') S.drag = { k: 'stair', a: q };
-  if (S.tool === 'pen') {
-    const d = S.draft; if (!d) S.draft = { k: 'pen', pts: [q], cur: q, smooth: S.opt.penSmooth };
+  if (how === 'pen') {
+    const d = S.draft; if (!d) S.draft = { k: 'pen', pts: [q], cur: q, smooth: S.tool === 'area' ? S.opt.areaSmooth : S.opt.penSmooth };
     else { const n = e.shiftKey ? axis(d.pts.at(-1), q) : q; if (dist(v.toScreen(...d.pts[0]), s) < 10 || dist(d.pts.at(-1), n) < .01) return finishDraft(); d.pts.push(n); d.cur = n; }
   }
-  if (S.tool === 'corridor' || S.tool === 'wall') {
-    const d = S.draft; if (!d) { S.draft = { k: 'line', pts: [q], cur: q, w: S.tool === 'wall' ? S.opt.wall : S.opt.width }; S.drag = { k: 'line', a: q }; }
+  if (how === 'line') {
+    const d = S.draft; if (!d) { S.draft = { k: 'line', pts: [q], cur: q, w: lineWidth(), smooth: S.tool === 'path' && S.opt.pathSmooth }; S.drag = { k: 'line', a: q }; }
     else { const n = e.shiftKey ? axis(d.pts.at(-1), q) : q; if (dist(d.pts.at(-1), n) < .01) return finishDraft(); d.pts.push(n); d.cur = n; }
   }
   if (S.tool === 'door') { const n = doorSpot(w); if (n.d > 1) return toast('Avvicinati a un muro per inserire la porta.'); add('door', DOORS[S.opt.door], { kind: S.opt.door, x: n.q[0], y: n.q[1], rot: round(n.rot), w: S.opt.door === 'double' ? 2 : 1.5 }); return; }
@@ -293,9 +305,9 @@ cv.addEventListener('pointermove', e => {
     const [ox, oy] = rotate(hx * (W - o.w) / 2, hy * (H - o.h) / 2, a); Object.assign(g.el, { w: W, h: H, x: c[0] + ox - W / 2, y: c[1] + oy - H / 2 }); carry(g.list, boxMap(o, g.el)); return changed(true);
   }
   if (g.k === 'rotate') { const o = g.o; let r = Math.atan2(w[1] - o.y - o.h / 2, w[0] - o.x - o.w / 2) * 180 / Math.PI + 90; r = S.alt ? Math.round(r) : Math.round(r / 15) * 15; g.el.rot = ((r % 360) + 360) % 360; carry(g.list, boxMap(o, g.el), g.el.rot - o.rot); return changed(true); }
-  if (g.k === 'vert') { const V = g.V, n = V.length; let q = snap(w); if (e.shiftKey) q = axis(V[(g.i + n - 1) % n], q); V[g.i] = q; g.on = true; g.el.type === 'room' ? setRoomVerts(g.el, V) : g.el.pts = clone(V); return changed(true); }
+  if (g.k === 'vert') { const V = g.V, n = V.length; let q = snap(w); if (e.shiftKey) q = axis(V[(g.i + n - 1) % n], q); V[g.i] = q; g.on = true; isBox(g.el) ? setRoomVerts(g.el, V) : g.el.pts = clone(V); return changed(true); }
   if (g.k === 'end') { let q = snap(w); const o = g.el[g.end === 'a' ? 'b' : 'a']; if (e.shiftKey) q = axis([o.x, o.y], q); if (STAIRS[g.el.kind].run && dist(q, [o.x, o.y]) < 1) return; [g.el[g.end].x, g.el[g.end].y] = q; return changed(true); }
-  if (g.k === 'box') { let q = snap(w); let W = q[0] - g.a[0], H = q[1] - g.a[1]; if (e.shiftKey || SHAPES[S.opt.shape].ratio) { const m = Math.max(Math.abs(W), Math.abs(H)); W = m * (Math.sign(W) || 1); H = m * (Math.sign(H) || 1); } S.draft = { k: 'box', x: Math.min(g.a[0], g.a[0] + W), y: Math.min(g.a[1], g.a[1] + H), w: Math.abs(W), h: Math.abs(H), rot: 0 }; }
+  if (g.k === 'box') { let q = snap(w); let W = q[0] - g.a[0], H = q[1] - g.a[1]; if (e.shiftKey || SHAPES[boxShape()].ratio) { const m = Math.max(Math.abs(W), Math.abs(H)); W = m * (Math.sign(W) || 1); H = m * (Math.sign(H) || 1); } S.draft = { k: 'box', x: Math.min(g.a[0], g.a[0] + W), y: Math.min(g.a[1], g.a[1] + H), w: Math.abs(W), h: Math.abs(H), rot: 0 }; }
   if (g.k === 'free') { if (dist(S.draft.pts.at(-1), w) > 3 / v.cam.zoom) S.draft.pts.push(w); }
   if (g.k === 'line') { const q = snap(w); S.draft.cur = e.shiftKey ? axis(g.a, q) : q; }
   if (g.k === 'stair' && STAIRS[S.opt.stair].run) { const q = snap(w); S.draft = { k: 'stair', a: g.a, b: e.shiftKey ? axis(g.a, q) : q }; }
@@ -310,11 +322,14 @@ function endDrag(e, abort) {
   if (g.k === 'resize' || g.k === 'rotate') { reseat(g.list); done(); }
   if (g.k === 'vert' || g.k === 'end') done();
   if (g.k === 'box') {
-    const s = S.opt.shape, D = SHAPES[s].def || [6, 6]; let b = d && d.w >= .5 && d.h >= .5 ? { x: d.x, y: d.y, w: d.w, h: d.h } : { x: g.a[0] - D[0] / 2, y: g.a[1] - D[1] / 2, w: D[0], h: D[1] }; add('room', 'Stanza', { shape: s, ...b });
+    const s = boxShape(), D = SHAPES[s].def || [6, 6]; let b = d && d.w >= .5 && d.h >= .5 ? { x: d.x, y: d.y, w: d.w, h: d.h } : { x: g.a[0] - D[0] / 2, y: g.a[1] - D[1] / 2, w: D[0], h: D[1] }; addBox({ shape: s, ...b });
   }
-  if (g.k === 'free') {
-    const z = cam().zoom; let q = simplify(d.pts, S.opt.smooth ? 7 / z : 9 / z); if (q.length > 3 && dist(q[0], q.at(-1)) < 14 / z) q.pop(); if (!S.opt.smooth) q = q.map(snap).filter((x, i, a) => !i || dist(x, a[i - 1]) > .01);
-    const b = boundsOf(d.pts); if (q.length < 3 || b.w * z < 14 || b.h * z < 14) { S.draft = null; toast('Tieni premuto e traccia il contorno della stanza.'); } else { const r = { smooth: S.opt.smooth }; setRoomVerts(r, q); add('room', 'Stanza', r); }
+  if (g.k === 'free' && S.tool === 'path') {
+    const z = cam().zoom, sm = S.opt.pathSmooth; let q = simplify(d.pts, (sm ? 4 : 9) / z); if (!sm) q = q.map(snap).filter((x, i, a) => !i || dist(x, a[i - 1]) > .01);
+    if (q.length < 2 || lineLength(d.pts) * z < 14) { S.draft = null; toast('Tieni premuto e traccia il percorso.'); } else addPath(q, sm);
+  } else if (g.k === 'free') {
+    const z = cam().zoom, sm = S.tool === 'area' ? S.opt.areaSmooth : S.opt.smooth; let q = simplify(d.pts, sm ? 7 / z : 9 / z); if (q.length > 3 && dist(q[0], q.at(-1)) < 14 / z) q.pop(); if (!sm) q = q.map(snap).filter((x, i, a) => !i || dist(x, a[i - 1]) > .01);
+    const b = boundsOf(d.pts); if (q.length < 3 || b.w * z < 14 || b.h * z < 14) { S.draft = null; toast(`Tieni premuto e traccia il contorno della ${S.tool === 'area' ? 'zona' : 'stanza'}.`); } else { const r = { smooth: sm }; setRoomVerts(r, q); addBox(r); }
   }
   if (g.k === 'line' && d && dist(d.cur, g.a) >= .5) { d.pts.push(d.cur); finishDraft(); }
   if (g.k === 'stair') { const run = STAIRS[S.opt.stair].run; if (!run) finishStair(g.a, g.a); else if (d && dist(d.a, d.b) >= 1) finishStair(d.a, d.b); else { S.draft = null; toast('Trascina dal punto di inizio al punto di fine della scala.'); } }
@@ -325,7 +340,7 @@ cv.addEventListener('dblclick', e => {
   if (S.tool !== 'select') return; const s = pos(e);
   if (S.mode === 'iso') { const h = hitIso(...s); if (h) { activate(h.l.id); setMode('plan'); } return; }
   const h = lvl().visible && !lvl().locked && hit(view().toWorld(...s, 0), cam().zoom); if (!h) return;
-  if (h.type === 'room') editVerts(h); else if (h.type === 'stair') { const o = h.a.level === lvl().id ? h.b : h.a; activate(o.level); select([h.id]); } else { const i = $('#right .title'); i?.focus(); i?.select(); }
+  if (isBox(h)) editVerts(h); else if (h.type === 'stair') { const o = h.a.level === lvl().id ? h.b : h.a; activate(o.level); select([h.id]); } else { const i = $('#right .title'); i?.focus(); i?.select(); }
 });
 cv.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .008)), ...pos(e)); else pan(-(e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * (e.deltaMode ? 20 : 1), -(e.shiftKey && !e.deltaX ? 0 : e.deltaY) * (e.deltaMode ? 20 : 1)); }, { passive: false });
 cv.addEventListener('contextmenu', e => {
@@ -358,7 +373,7 @@ function clipWithAssets() {
 const paste = () => S.clip && pasteEls(clipWithAssets(), S.clip.some(e => onLevel(e, lvl().id)) ? 1 : 0), duplicate = () => S.sel.size && pasteEls(clone(selEls()), 1);
 const selectAll = () => select(levelEls(P(), lvl().id).filter(usable).map(e => e.id));
 function order(d) { const p = P(), s = selEls(), rest = p.els.filter(e => !S.sel.has(e.id)); if (d === 9) p.els = [...rest, ...s]; else if (d === -9) p.els = [...s, ...rest]; else { const a = p.els, I = a.map((e, i) => S.sel.has(e.id) ? i : -1).filter(i => i >= 0); for (const i of d > 0 ? I.reverse() : I) { let j = i + d; while (a[j] && (a[j].type !== a[i].type || a[j].level !== a[i].level)) j += d; if (a[j] && !S.sel.has(a[j].id)) a.splice(j, 0, a.splice(i, 1)[0]); } } done(); }
-function toLevel(id) { const p = P(), src = lvl().id, s = selEls(), skip = new Set(S.sel), mv = new Set(s); for (const e of s) for (const c of carried(e, skip)) if (c.k === 'xy' || c.k === 'door') mv.add(c.o); for (const e of mv) if (e.type === 'stair') { for (const k of ['a', 'b']) if (e[k].level === src && e[k === 'a' ? 'b' : 'a'].level !== id) e[k].level = id; e.level = e.a.level; } else e.level = id; const keep = [...S.sel]; activate(id); select(keep); done(); }
+function toLevel(id) { const p = P(), src = lvl().id, s = selEls(), skip = new Set(S.sel), mv = new Set(s); for (const e of s) for (const c of carried(e, skip)) if (['xy', 'door', 'ground'].includes(c.k)) mv.add(c.o); for (const e of mv) if (e.type === 'stair') { for (const k of ['a', 'b']) if (e[k].level === src && e[k === 'a' ? 'b' : 'a'].level !== id) e[k].level = id; e.level = e.a.level; } else e.level = id; const keep = [...S.sel]; activate(id); select(keep); done(); }
 function addLevel(where) { const p = P(), i = levelIndex(p, lvl().id), up = where !== 'below', l = newLevel(levelName(up)); p.levels.splice(up ? i + 1 : i, 0, l); activate(l.id); if (S.mode === 'plan' && !p.els.some(e => onLevel(e, l.id))) draw(); done(); if (S.mode === 'iso') fit(); }
 function dupLevel(l) { const p = P(), n = { ...clone(l), id: uid(), name: l.name + ' copia' }; p.levels.splice(levelIndex(p, l.id) + 1, 0, n); for (const e of p.els.filter(e => e.type !== 'stair' && e.level === l.id)) p.els.push({ ...clone(e), id: uid(), level: n.id, seq: 0 }); activate(n.id); done(); }
 function delLevel(l) { const p = P(); if (p.levels.length < 2) return; p.levels = p.levels.filter(x => x !== l); p.els = p.els.filter(e => !onLevel(e, l.id)); fixState(); done(); toast(`Livello “${l.name}” eliminato, con le scale collegate.`, 'Annulla', () => travel(-1)); }
@@ -369,7 +384,7 @@ function nudge(dx, dy) { const s = selEls().filter(usable); if (!s.length || lvl
 
 function elementMenu() {
   const s = selEls(), e = s[0], one = s.length === 1, p = P(); if (!e) return [];
-  return [one && { head: `${TYPES[e.type]} · ${e.name}` }, one && { t: 'Rinomina', icon: 'text', k: 'F2', fn: () => rename(e.id) }, one && e.type === 'room' && { t: 'Modifica vertici', icon: 'nodes', k: 'doppio clic', fn: () => { if (S.mode === 'iso') setMode('plan'); editVerts(e); } },
+  return [one && { head: `${typeName(e)} · ${e.name}` }, one && { t: 'Rinomina', icon: 'text', k: 'F2', fn: () => rename(e.id) }, one && isBox(e) && { t: 'Modifica vertici', icon: 'nodes', k: 'doppio clic', fn: () => { if (S.mode === 'iso') setMode('plan'); editVerts(e); } },
     one && e.type === 'stair' && { t: 'Vai all’altro livello', icon: 'layers', fn: () => { const o = e.a.level === lvl().id ? e.b : e.a; activate(o.level); select([e.id]); } }, '-',
     { t: 'Copia', k: '⌘C', fn: copySel }, { t: 'Duplica', k: '⌘D', fn: duplicate }, '-', { t: 'Porta avanti', k: ']', fn: () => order(1) }, { t: 'Porta in primo piano', k: '⇧]', fn: () => order(9) }, { t: 'Porta indietro', k: '[', fn: () => order(-1) }, { t: 'Porta in fondo', k: '⇧[', fn: () => order(-9) },
     p.levels.length > 1 && '-', p.levels.length > 1 && { t: 'Sposta su un altro livello…', fn: () => { menu(lastPtr.x, lastPtr.y, [{ head: 'Sposta in' }, ...p.levels.toReversed().map(l => ({ t: l.name, off: l.id === lvl().id, fn: () => toLevel(l.id) }))]); } }, '-',
@@ -385,13 +400,13 @@ const labelled = els => els.filter(e => e.type !== 'text'), allLabelled = els =>
 function rename(id) { S.rename = id; document.body.classList.remove('noL'); const e = byId(id); if (e) S.closed.delete(e.level); refresh(); const i = $('#tree input'); i?.focus(); i?.select(); }
 
 /* ---------- Barra e strumenti ---------- */
-const TOOLS = [['select', 'cursor', 'Seleziona', 'V'], ['hand', 'hand', 'Sposta la vista', 'H'], '-', ['room', 'room', 'Stanza', 'R'], ['pen', 'pen', 'Stanza a poligono', 'P'], ['free', 'free', 'Stanza a mano libera', 'F'], ['corridor', 'corridor', 'Corridoio', 'C'], ['wall', 'wall', 'Muro interno', 'W'], ['door', 'door', 'Porta', 'D'], ['opening', 'window', 'Finestra o buco nel muro', 'O'], ['stair', 'stairs', 'Scala tra livelli', 'S'], '-', ['marker', 'pin', 'Punto', 'M'], ['note', 'note', 'Annotazione', 'I'], ['text', 'text', 'Testo', 'T']];
+const TOOLS = [['select', 'cursor', 'Seleziona', 'V'], ['hand', 'hand', 'Sposta la vista', 'H'], '-', ['room', 'room', 'Stanza', 'R'], ['pen', 'pen', 'Stanza a poligono', 'P'], ['free', 'free', 'Stanza a mano libera', 'F'], ['corridor', 'corridor', 'Corridoio', 'C'], ['wall', 'wall', 'Muro interno', 'W'], ['door', 'door', 'Porta', 'D'], ['opening', 'window', 'Finestra o buco nel muro', 'O'], ['stair', 'stairs', 'Scala tra livelli', 'S'], '-', ['area', 'area', 'Zona di terreno', 'Z'], ['path', 'path', 'Strada o tracciato', 'L'], '-', ['marker', 'pin', 'Punto', 'M'], ['note', 'note', 'Annotazione', 'I'], ['text', 'text', 'Testo', 'T']];
 $('#tools').innerHTML = TOOLS.map(t => t === '-' ? '<hr>' : `<button data-t="${t[0]}" title="${t[2]} (${t[3]})" aria-label="${t[2]}">${icon(t[1], 18)}</button>`).join('');
 $('#tools').onclick = e => { const b = e.target.closest('[data-t]'); if (b) setTool(b.dataset.t); };
 const shapeSvg = k => `<svg class="shape" width="20" height="16" viewBox="-1 -1 22 18" aria-hidden="true"><path d="M${SHAPES[k].pts.map(([x, y]) => { const w = SHAPES[k].ratio || ['oct', 'cross', 'L'].includes(k) ? 16 : 20; return `${(x * w + (20 - w) / 2).toFixed(1)} ${(y * (k === 'ellipse' || k === 'rect' ? 12 : 16) + (k === 'ellipse' || k === 'rect' ? 2 : 0)).toFixed(1)}`; }).join('L')}Z"/></svg>`;
 function syncTools() {
   document.querySelectorAll('#tools button').forEach(b => { const on = b.dataset.t === S.tool; b.classList.toggle('on', on); b.ariaPressed = on; });
-  const o = S.opt, op = (k, v, h, t) => `<button class="op ${o[k] === v ? 'on' : ''}" data-o="${k}" data-v="${v}" title="${t}" aria-label="${t}" aria-pressed="${o[k] === v}">${h}</button>`, hint = s => `<span class="hint">${s}</span>`, n = (k, t, st = .5) => `<label>${t}<input type="number" data-n="${k}" value="${o[k]}" min="${k === 'wall' ? .05 : .5}" max="50" step="${st}"></label>`;
+  const o = S.opt, op = (k, v, h, t) => `<button class="op ${o[k] === v ? 'on' : ''}" data-o="${k}" data-v="${v}" title="${t}" aria-label="${t}" aria-pressed="${o[k] === v}">${h}</button>`, hint = s => `<span class="hint">${s}</span>`, n = (k, t, st = .5) => `<label>${t}<input type="number" data-n="${k}" value="${o[k]}" min="${k === 'wall' || k === 'pathW' ? .05 : .5}" max="50" step="${st}"></label>`;
   let h = ''; const t = S.tool;
   if (S.mode === 'iso') { const c = cam() || {}; h = `<label>Distanza<input type="range" data-c="spread" min="0" max="40" step=".5" value="${c.spread}"></label><label>Altezza muri<input type="range" data-c="walls" min="0" max="4" step=".1" value="${c.walls}"></label><button class="soft" data-a="reset">Reimposta vista</button>${hint('Trascina per ruotare, doppio clic per modificare un livello')}`; }
   else if (S.edit) h = hint(keys('Trascina un punto per spostarlo, un punto viola per aggiungerne, ⌥clic per rimuoverlo')) + '<button class="soft" data-a="endedit">Fine</button>';
@@ -402,14 +417,20 @@ function syncTools() {
   else if (t === 'wall') h = n('wall', 'Spessore', .05) + hint(S.draft ? 'Clic per ogni svolta, Invio per finire' : 'Trascina un tratto, oppure clic per ogni svolta');
   else if (t === 'door') h = `<div class="grp">${Object.entries(DOORS).filter(([k]) => !OPENINGS[k]).map(([k, l]) => op('door', k, l.replace('Porta chiusa a chiave', 'A chiave').replace('Passaggio segreto', 'Segreto').replace('Varco aperto', 'Varco'), l)).join('')}</div>${hint('Clic su un muro')}`;
   else if (t === 'opening') h = `<div class="grp">${Object.keys(OPENINGS).map(k => op('opening', k, icon(k) + DOORS[k], DOORS[k])).join('')}</div>${n('openingW', 'Larghezza')}${hint('Clic su un muro')}`;
+  else if (t === 'area' || t === 'path') {
+    const K = t === 'area' ? AREAS : PATHS, how = drawAs(), draw = t === 'area' ? 'areaDraw' : 'pathDraw';
+    h = `<div class="grp">${Object.entries(K).map(([k, m]) => op(t, k, `<span class="dot" style="background:${m.color}"></span>`, m.label)).join('')}</div><b class="hint">${K[o[t]].label}</b><div class="grp">${op(draw, 'free', icon('free'), 'A mano libera')}${t === 'path' ? op(draw, 'line', icon('nodes'), 'A tratti') : op(draw, 'pen', icon('pen'), 'A poligono') + ['rect', 'circle', 'ellipse', 'tri', 'hex'].map(k => op(draw, k, shapeSvg(k), SHAPES[k].label)).join('')}</div>`;
+    if (how !== 'room') h += `<label><input type="checkbox" data-b="${t}Smooth" ${o[t + 'Smooth'] ? 'checked' : ''}>Curva</label>`; if (t === 'path') h += n('pathW', 'Larghezza', .1);
+    h += hint({ room: 'Trascina per disegnare, clic per la misura base', free: t === 'area' ? 'Tieni premuto e traccia il contorno' : 'Tieni premuto e traccia il percorso', pen: S.draft ? 'Clic sul primo punto o Invio per chiudere' : 'Clic per ogni angolo della zona', line: S.draft ? 'Clic per ogni svolta, Invio per finire' : 'Trascina un tratto, oppure clic per ogni svolta' }[how]);
+  }
   else if (t === 'note') h = hint('Clic in un punto qualsiasi della mappa, poi scrivi');
   else if (t === 'stair') { const p = P(); h = `<label>Tipo<select data-s="stair">${Object.entries(STAIRS).map(([k, s]) => `<option value="${k}" ${o.stair === k ? 'selected' : ''}>${s.label}</option>`).join('')}</select></label><label>Porta a<select data-s="dest"><option value="up" ${o.dest === 'up' ? 'selected' : ''}>Livello sopra</option><option value="down" ${o.dest === 'down' ? 'selected' : ''}>Livello sotto</option>${p.levels.filter(l => l.id !== lvl().id).toReversed().map(l => `<option value="${l.id}" ${o.dest === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>${n('stairW', 'Larghezza')}${hint(STAIRS[o.stair].run ? `Trascina dall’inizio alla fine: ${esc(destName())}` : `Clic per collegare: ${esc(destName())}`)}`; }
   else if (t === 'marker') h = `<div class="grp">${Object.entries(MARKERS).filter(([k]) => k !== 'note').map(([k, m]) => op('marker', k, `<span class="dot" style="background:${m.color};color:#111">${icon(m.icon, 14)}</span>`, m.label)).join('')}</div>${hint(MARKERS[o.marker].label)}`;
   if (h && !['select', 'hand'].includes(t) && S.mode !== 'iso') h += `<label title="Lo strumento resta attivo dopo ogni inserimento"><input type="checkbox" data-b="keep" ${o.keep ? 'checked' : ''}>Ripeti</label>`;
   $('#opts').innerHTML = h;
 }
-$('#opts').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.o) { S.opt[d.o] = d.v === 'true' ? true : d.v === 'false' ? false : d.v; saveOpen(); syncTools(); } if (d.a === 'reset') { U().iso = null; fit(); syncTools(); } if (d.a === 'endedit') { S.edit = null; syncTools(); draw(); refresh(); } };
-$('#opts').oninput = e => { const d = e.target.dataset, v = e.target.value; if (d.n && +v > 0) S.opt[d.n] = +v; if (d.b) S.opt[d.b] = e.target.checked; if (d.c) { const c = cam(), k = isoFit({ spread: d.c === 'spread' ? +v : c.spread, walls: d.c === 'walls' ? +v : c.walls, yaw: c.yaw, pitch: c.pitch }); U().iso = k; } saveOpen(); draw(); };
+$('#opts').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.o) { if (d.o === 'areaDraw' || d.o === 'pathDraw') cancelDraft(); if (d.o === 'path') { S.opt.pathW = PATHS[d.v].w; if (S.draft) S.draft.w = S.opt.pathW; } S.opt[d.o] = d.v === 'true' ? true : d.v === 'false' ? false : d.v; saveOpen(); syncTools(); } if (d.a === 'reset') { U().iso = null; fit(); syncTools(); } if (d.a === 'endedit') { S.edit = null; syncTools(); draw(); refresh(); } };
+$('#opts').oninput = e => { const d = e.target.dataset, v = e.target.value; if (d.n && +v > 0) S.opt[d.n] = +v; if (d.b) { S.opt[d.b] = e.target.checked; if (S.draft && d.b.endsWith('Smooth')) S.draft.smooth = e.target.checked; } if (d.c) { const c = cam(), k = isoFit({ spread: d.c === 'spread' ? +v : c.spread, walls: d.c === 'walls' ? +v : c.walls, yaw: c.yaw, pitch: c.pitch }); U().iso = k; } saveOpen(); draw(); };
 $('#opts').onchange = e => { const d = e.target.dataset; if (d.s) { S.opt[d.s] = e.target.value; saveOpen(); syncTools(); draw(); } };
 
 for (const [i, n] of [['#newTab', 'plus'], ['#addLevel', 'plus'], ['#tL', 'sideL'], ['#tR', 'sideR'], ['#undo', 'undo'], ['#redo', 'redo'], ['#searchIc', 'search']]) $(i).innerHTML = icon(n);
@@ -439,17 +460,17 @@ $('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return
 $('#tabs').ondblclick = e => { if (e.target.dataset.id) { select([]); document.body.classList.remove('noR'); const i = $('#right .title'); i?.focus(); i?.select(); } };
 
 /* ---------- Albero dei livelli ---------- */
-const typeIcon = e => e.type === 'marker' ? MARKERS[e.kind].icon : isOpening(e) ? e.kind : { room: 'room', corridor: 'corridor', wall: 'wall', door: 'door', stair: 'stairs', text: 'text' }[e.type];
+const typeIcon = e => e.type === 'marker' ? MARKERS[e.kind].icon : isOpening(e) ? e.kind : { room: 'room', corridor: 'corridor', wall: 'wall', door: 'door', stair: 'stairs', text: 'text', area: 'area', path: 'path' }[e.type];
 const haystack = e => [e.name, typeName(e), e.kind && (MARKERS[e.kind]?.label || DOORS[e.kind]), e.ann.setting, e.ann.desc, e.ann.tags, ...['enemies', 'items', 'events', 'fields'].flatMap(k => e.ann[k].flatMap(x => [x.name, x.note])), ...assetsIn(P(), e).map(a => a.name)].join(' ').toLowerCase();
 function renderTree() {
   const p = P(), q = S.q.trim().toLowerCase(), C = codes(p), act = lvl().id; let h = '', found = 0;
   const name = (id, n) => S.rename === id ? `<input value="${esc(n)}" data-rn="${id}" aria-label="Nuovo nome">` : `<span class="nm">${esc(n)}</span>`;
-  const row = (e, d, tw = '') => { found++; const M = e.type === 'marker' && (e.color || MARKERS[e.kind].color); return `<div class="row ${S.sel.has(e.id) ? 'sel' : ''} ${e.hidden ? 'off' : ''}" data-el="${e.id}" tabindex="0" style="padding-left:${d}px">${tw || '<span class="tw"></span>'}${M ? `<span style="color:${M}">${icon(typeIcon(e), 14)}</span>` : icon(typeIcon(e), 14)}${name(e.id, e.name)}${C[e.id] ? `<span class="cd">${C[e.id]}</span>` : ''}<button class="ib ${e.locked ? 'keep' : ''}" data-lock title="${e.locked ? 'Sblocca' : 'Blocca'}" aria-label="${e.locked ? 'Sblocca' : 'Blocca'}">${icon(e.locked ? 'lock' : 'unlock', 13)}</button><button class="ib ${e.hidden ? 'keep' : ''}" data-eye title="${e.hidden ? 'Mostra' : 'Nascondi'}" aria-label="${e.hidden ? 'Mostra' : 'Nascondi'}">${icon(e.hidden ? 'eyeOff' : 'eye', 13)}</button></div>`; };
+  const row = (e, d, tw = '') => { found++; const M = e.type === 'marker' ? e.color || MARKERS[e.kind].color : isGround(e) && (e.color || groundKind(e).color); return `<div class="row ${S.sel.has(e.id) ? 'sel' : ''} ${e.hidden ? 'off' : ''}" data-el="${e.id}" tabindex="0" style="padding-left:${d}px">${tw || '<span class="tw"></span>'}${M ? `<span style="color:${M}">${icon(typeIcon(e), 14)}</span>` : icon(typeIcon(e), 14)}${name(e.id, e.name)}${C[e.id] ? `<span class="cd">${C[e.id]}</span>` : ''}<button class="ib ${e.locked ? 'keep' : ''}" data-lock title="${e.locked ? 'Sblocca' : 'Blocca'}" aria-label="${e.locked ? 'Sblocca' : 'Blocca'}">${icon(e.locked ? 'lock' : 'unlock', 13)}</button><button class="ib ${e.hidden ? 'keep' : ''}" data-eye title="${e.hidden ? 'Mostra' : 'Nascondi'}" aria-label="${e.hidden ? 'Mostra' : 'Nascondi'}">${icon(e.hidden ? 'eyeOff' : 'eye', 13)}</button></div>`; };
   for (let i = p.levels.length - 1; i >= 0; i--) {
     const l = p.levels[i], shut = !q && S.closed.has(l.id), all = p.els.filter(e => onLevel(e, l.id)), match = e => !q || haystack(e).includes(q); if (q && !all.some(match)) continue;
     h += `<div class="row lvl ${l.id === act ? 'act' : ''} ${l.visible ? '' : 'off'}" data-l="${l.id}" tabindex="0"><button class="tw" data-tw aria-label="${shut ? 'Espandi' : 'Comprimi'} ${esc(l.name)}" aria-expanded="${!shut}">${icon(shut ? 'right' : 'down', 12)}</button>${icon('layers', 14)}${name(l.id, l.name)}<button class="ib" data-more title="Altre azioni" aria-label="Azioni per ${esc(l.name)}">${icon('list', 13)}</button><button class="ib ${l.locked ? 'keep' : ''}" data-lock title="${l.locked ? 'Sblocca livello' : 'Blocca livello'}" aria-label="${l.locked ? 'Sblocca livello' : 'Blocca livello'}">${icon(l.locked ? 'lock' : 'unlock', 13)}</button><button class="ib keep" data-eye title="${l.visible ? 'Nascondi livello' : 'Mostra livello'}" aria-label="${l.visible ? 'Nascondi livello' : 'Mostra livello'}">${icon(l.visible ? 'eye' : 'eyeOff', 13)}</button></div>`;
     if (shut) continue; const own = new Map(), loose = []; for (const m of all.filter(e => e.type === 'marker')) { const s = spaceAt(p, l.id, [m.x, m.y]); s ? own.set(s.id, [...own.get(s.id) || [], m]) : loose.push(m); }
-    const hid = new Set(); for (const t of ['room', 'corridor', 'stair', 'door', 'wall', 'text']) for (const e of all.filter(e => e.type === t)) {
+    const hid = new Set(); for (const t of ['room', 'corridor', 'stair', 'door', 'wall', 'area', 'path', 'text']) for (const e of all.filter(e => e.type === t)) {
       const kids = (own.get(e.id) || []).filter(match), show = match(e); (own.get(e.id) || []).forEach(m => hid.add(m.id)); if (!show && !kids.length) continue; const c = !q && S.closed.has(e.id);
       h += row(e, 16, kids.length ? `<button class="tw" data-tw aria-label="${c ? 'Espandi' : 'Comprimi'} ${esc(e.name)}" aria-expanded="${!c}">${icon(c ? 'right' : 'down', 12)}</button>` : ''); if (!c) h += kids.map(m => row(m, 32)).join('');
     }
@@ -500,7 +521,7 @@ function renderPanel() {
     h = `<div class="sec"><h2 style="font-size:15px;padding:5px 0">${s.length} oggetti selezionati</h2></div><div class="sec"><h3>Colore</h3>${F.color(s.every(e => e.color === s[0].color) ? s[0].color : null)}</div>${p.levels.length > 1 ? `<div class="sec">${F.fr('Livello', F.sel('multi.level', lvl().id, levelOpts(), 'Livello'))}</div>` : ''}${labelled(s).length ? `<div class="sec">${F.chk('el.showLabel', allLabelled(s), 'Mostra i nomi sulla mappa')}</div>` : ''}<div class="acts"><button class="soft" data-act="dup">Duplica</button><button class="soft danger" data-act="del">Elimina</button></div>`;
   } else {
     const e = s[0], a = e.ann, space = e.type === 'room' || e.type === 'corridor';
-    h = `<div class="sec"><input type="text" class="title" data-k="el.name" value="${esc(e.name)}" aria-label="${e.type === 'text' ? 'Testo' : 'Nome'}"><div class="meta">${C[e.id] ? `<span>${C[e.id]}</span>` : ''}<span>${e.type === 'marker' ? MARKERS[e.kind].label : e.type === 'door' ? DOORS[e.kind] : e.type === 'stair' ? STAIRS[e.kind].label : TYPES[e.type]}</span>${e.locked ? '<span>Bloccato</span>' : ''}</div></div>`;
+    h = `<div class="sec"><input type="text" class="title" data-k="el.name" value="${esc(e.name)}" aria-label="${e.type === 'text' ? 'Testo' : 'Nome'}"><div class="meta">${C[e.id] ? `<span>${C[e.id]}</span>` : ''}<span>${e.type === 'marker' ? MARKERS[e.kind].label : e.type === 'door' ? DOORS[e.kind] : e.type === 'stair' ? STAIRS[e.kind].label : typeName(e)}</span>${e.locked ? '<span>Bloccato</span>' : ''}</div></div>`;
     if (space) h += `<div class="sec"><h3>Annotazioni</h3>${F.fr('Ambiente', `<input type="text" list="amb" data-k="ann.setting" value="${esc(a.setting)}" placeholder="Es. Cripta" aria-label="Tipo di ambientazione">`)}<datalist id="amb">${SETTINGS_LIST.map(x => `<option value="${x}">`).join('')}</datalist>${F.fr('Tag', `<input type="text" data-k="ann.tags" value="${esc(a.tags)}" placeholder="Separati da virgola" aria-label="Tag">`)}<textarea data-k="ann.desc" placeholder="Descrizione, atmosfera, note di design. @ per taggare un asset" aria-label="Descrizione">${esc(a.desc)}</textarea></div>${assetSec(p, e)}${F.list('enemies', 'Nemici', a.enemies, 'Tipo di nemico', 'enemy', placedIn(p, e, 'enemies'))}${F.list('items', 'Oggetti', a.items, 'Oggetto', 'item', placedIn(p, e, 'items'))}${F.list('events', 'Eventi e interazioni', a.events, 'Evento', 'interact', placedIn(p, e, 'events'))}${F.list('fields', 'Altri campi', a.fields)}`;
     else if (e.type !== 'text') h += `<div class="sec"><h3>Annotazioni</h3>${e.type === 'marker' && (['enemy', 'boss'].includes(e.kind) || a.asset) ? F.fr('Asset', F.asset('ann', a)) : ''}${e.kind === 'note' ? F.fr('Tag', `<input type="text" data-k="ann.tags" value="${esc(a.tags)}" placeholder="Separati da virgola" aria-label="Tag">`) : ''}<textarea data-k="ann.desc" placeholder="${e.kind === 'note' ? 'Testo dell’annotazione. @ per taggare un asset' : e.type === 'marker' ? 'Dettagli, comportamento, ricompense' : 'Note'}" aria-label="Note">${esc(a.desc)}</textarea></div>${assetSec(p, e)}${e.type === 'marker' || e.type === 'stair' ? F.list('fields', 'Altri campi', a.fields) : ''}`;
     if (space) {
@@ -508,13 +529,15 @@ function renderPanel() {
       if (c.length) h += `<div class="sec"><h3>Collegata a</h3><div class="links">${c.map(x => `<button data-go="${x.el.id}">${icon(typeIcon(x.el), 14)}<span class="nm">${esc(x.el.name)}</span><span class="cd">${['diretto', 'scala'].includes(x.via) ? '' : esc(x.via)}</span></button>`).join('')}</div></div>`.replace('Collegata', e.type === 'room' ? 'Collegata' : 'Collegato');
     }
     h += (e.type === 'text' ? assetSec(p, e) : '') + '<div class="sec"><h3>Geometria</h3>';
-    if (e.type === 'room') h += F.fr('Posizione', F.num('box.x', e.x, 'X') + F.num('box.y', e.y, 'Y')) + F.fr('Misure', F.num('box.w', e.w, 'L', 'min=".5"') + F.num('box.h', e.h, 'P', 'min=".5"')) + F.fr('Rotazione', F.num('box.rot', e.rot, '°')) + F.fr('Forma', F.sel('shape', SHAPES[e.shape] ? e.shape : 'free', [...Object.entries(SHAPES).map(([a, b]) => [a, b.label]), ...(SHAPES[e.shape] ? [] : [['free', 'Disegnata a mano']])], 'Forma')) + (SHAPES[e.shape]?.round ? '' : F.chk('el.smooth', e.smooth, 'Contorno curvo')) + `<p class="empty">${sizeLabel(p, e.w, e.h)}</p>`;
+    if (isGround(e)) h += F.fr('Tipo', F.sel('el.kind', e.kind, Object.entries(e.type === 'area' ? AREAS : PATHS).map(([a, b]) => [a, b.label]), e.type === 'area' ? 'Tipo di zona' : 'Tipo di tracciato'));
+    if (isBox(e)) h += F.fr('Posizione', F.num('box.x', e.x, 'X') + F.num('box.y', e.y, 'Y')) + F.fr('Misure', F.num('box.w', e.w, 'L', 'min=".5"') + F.num('box.h', e.h, 'P', 'min=".5"')) + F.fr('Rotazione', F.num('box.rot', e.rot, '°')) + F.fr('Forma', F.sel('shape', SHAPES[e.shape] ? e.shape : 'free', [...Object.entries(SHAPES).map(([a, b]) => [a, b.label]), ...(SHAPES[e.shape] ? [] : [['free', 'Disegnata a mano']])], 'Forma')) + (SHAPES[e.shape]?.round ? '' : F.chk('el.smooth', e.smooth, 'Contorno curvo')) + `<p class="empty">${sizeLabel(p, e.w, e.h)}</p>`;
+    else if (e.type === 'path') h += F.fr('Larghezza', F.num('el.w', e.w, '↔', 'min=".05"')) + F.chk('el.smooth', e.smooth, 'Linea curva') + `<p class="empty">Lunghezza ${num(lineLength(pathLine(e)) * k)} m</p>`;
     else if (e.type === 'corridor' || e.type === 'wall') h += F.fr(e.type === 'wall' ? 'Spessore' : 'Larghezza', F.num('el.w', e.w, '↔', 'min=".05"'));
     else if (e.type === 'stair') h += F.fr('Tipo', F.sel('el.kind', e.kind, Object.entries(STAIRS).map(([a, b]) => [a, b.label]), 'Tipo di scala')) + F.fr('Larghezza', F.num('el.w', e.w, '↔', 'min=".5"')) + ['a', 'b'].map(q => `${F.fr(q === 'a' ? 'Inizio' : 'Fine', F.sel(`end.${q}.level`, e[q].level, levelOpts(), q === 'a' ? 'Livello di inizio' : 'Livello di fine'))}${F.fr('', F.num(`end.${q}.x`, e[q].x, 'X') + F.num(`end.${q}.y`, e[q].y, 'Y'))}`).join('');
     else { h += F.fr('Posizione', F.num('el.x', e.x, 'X') + F.num('el.y', e.y, 'Y')); if (e.type === 'marker') h += F.fr('Tipo', F.sel('el.kind', e.kind, Object.entries(MARKERS).map(([a, b]) => [a, b.label]), 'Tipo di punto')); if (e.type === 'door') h += F.fr('Tipo', F.sel('el.kind', e.kind, Object.entries(DOORS), 'Tipo di porta o apertura')) + F.fr('Larghezza', F.num('el.w', e.w, '↔', 'min=".3"')) + F.fr('Rotazione', F.num('el.rot', e.rot, '°')) + (isOpening(e) ? F.fr('Da terra', F.num('el.sill', openingSize(e).sill, 'm', 'min="0"')) + F.fr('Altezza', F.num('el.tall', openingSize(e).tall, 'm', 'min=".1"')) + F.chk('el.pass', passable(e), 'Ci si può passare') : F.chk('el.flip', e.flip, 'Apri dall’altro lato') + F.chk('el.hinge', e.hinge, 'Cardini a destra')); if (e.type === 'text') h += F.fr('Dimensione', F.num('el.size', e.size, 'T', 'min=".2"')) + F.fr('Rotazione', F.num('el.rot', e.rot, '°')); }
     if (e.type !== 'text') h += F.chk('el.showLabel', labelShown(e, p.settings), 'Mostra il nome sulla mappa');
     if (e.type !== 'stair' && p.levels.length > 1) h += F.fr('Livello', F.sel('multi.level', e.level, levelOpts(), 'Livello'));
-    h += `</div><div class="sec"><h3>Colore</h3>${F.color(e.color)}</div><div class="acts">${e.type === 'room' ? '<button class="soft" data-act="verts">Modifica vertici</button>' : ''}${e.type === 'stair' ? '<button class="soft" data-act="other">Vai all’altro livello</button>' : ''}<button class="soft" data-act="dup">Duplica</button><button class="soft danger" data-act="del">Elimina</button></div>`;
+    h += `</div><div class="sec"><h3>Colore</h3>${F.color(e.color)}</div><div class="acts">${isBox(e) ? '<button class="soft" data-act="verts">Modifica vertici</button>' : ''}${e.type === 'stair' ? '<button class="soft" data-act="other">Vai all’altro livello</button>' : ''}<button class="soft" data-act="dup">Duplica</button><button class="soft danger" data-act="del">Elimina</button></div>`;
   }
   const r = $('#right'), key = [...S.sel].join() + '|' + (s.length ? '' : lvl().id), y = r.dataset.key === key ? r.scrollTop : 0; r.innerHTML = h; if (innerWidth < 980 && r.dataset.key && r.dataset.key !== key) document.body.classList.toggle('noR', !s.length); r.dataset.key = key; r.scrollTop = y;
 }

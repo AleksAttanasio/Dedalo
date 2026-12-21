@@ -13,6 +13,7 @@ Nell'app le trovi in **Scorciatoie**, in basso a sinistra, o premendo `?`.
 | `F` | Stanza a mano libera | `T` | Testo |
 | `C` | Corridoio | `A` | Asset di gioco |
 | `O` | Finestra o buco nel muro | `I` | Annotazione |
+| `Z` | Zona di terreno | `L` | Strada o tracciato |
 
 ## Modifica
 

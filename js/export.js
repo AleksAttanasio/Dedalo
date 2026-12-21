@@ -33,9 +33,12 @@ function exportCanvas(p, lid, o) {
   const codeMap = codes(p), numOf = Object.fromEntries(p.levels.map((l, i) => [l.id, i + 1]));
   if (iso) { geo.clear(); cam = fitCamera(q, lids, W, H, cam, 70); }
   const kinds = o.markers ? Object.keys(MARKERS).filter(k => p.els.some(e => e.type === 'marker' && e.kind === k && lids.includes(e.level) && !e.hidden)) : [];
+  /* Nella legenda: tipi di punto, poi zone e tracciati presenti. */
+  const ground = ['area', 'path'].flatMap(type => Object.keys(type === 'area' ? AREAS : PATHS).filter(kind => p.els.some(e => e.type === type && e.kind === kind && lids.includes(e.level) && !e.hidden)).map(kind => ({ type, kind })));
+  const keysOf = [...kinds.map(kind => ({ type: 'marker', kind })), ...ground], keyName = k => k.type === 'marker' ? MARKERS[k.kind].label : groundKind(k).label;
   const m = document.createElement('canvas').getContext('2d'); m.font = `500 13px ${FONT}`; const rows = [[]]; let x = 32;
-  if (o.legend) for (const k of kinds) { const w = m.measureText(MARKERS[k].label).width + 52; if (x + w > W - 20 && rows.at(-1).length) { rows.push([]); x = 32; } rows.at(-1).push([k, x]); x += w; }
-  const foot = o.legend ? 28 + (kinds.length ? rows.length * 30 : 0) + 26 : 0, S = Math.min(o.scale, 12000 / Math.max(W, H + head + foot), Math.sqrt(9e7 / (W * (H + head + foot))));
+  if (o.legend) for (const k of keysOf) { const w = m.measureText(keyName(k)).width + 52; if (x + w > W - 20 && rows.at(-1).length) { rows.push([]); x = 32; } rows.at(-1).push([k, x]); x += w; }
+  const foot = o.legend ? 28 + (keysOf.length ? rows.length * 30 : 0) + 26 : 0, S = Math.min(o.scale, 12000 / Math.max(W, H + head + foot), Math.sqrt(9e7 / (W * (H + head + foot))));
   const cv = document.createElement('canvas'); cv.width = Math.round(W * S); cv.height = Math.round((H + head + foot) * S); const c = cv.getContext('2d');
   const map = document.createElement('canvas'); map.width = Math.round(W * S); map.height = Math.round(H * S);
   renderView(map.getContext('2d'), q, makeView(W, H, S, cam), { ...o, codeMap, num: numOf, levels: lids, active: lid, export: true, labelScale: iso ? 1.5 : 1 }); if (iso) geo.clear();
@@ -45,10 +48,15 @@ function exportCanvas(p, lid, o) {
     const l = p.levels.find(l => l.id === lid), i = levelIndex(p, lid); c.textBaseline = 'alphabetic';
     c.fillStyle = T.ink; c.font = `700 22px ${FONT}`; c.fillText(iso ? 'Vista esplosa' : `${i + 1}  ${l.name}`, 32, 42, W - 64); c.fillStyle = T.dim; c.font = `500 13px ${FONT}`; c.fillText(p.name, 32, 62, W - 64);
     c.textBaseline = 'middle'; let y = head + H + 16;
-    if (kinds.length) for (const r of rows) { for (const [k, x] of r) { drawMarker(c, { kind: k }, x + 9, y, 10, T); c.font = `500 13px ${FONT}`; c.textAlign = 'left'; c.fillStyle = T.ink; c.fillText(MARKERS[k].label, x + 26, y + .5); } y += 30; }
+    if (keysOf.length) for (const r of rows) { for (const [k, x] of r) { k.type === 'marker' ? drawMarker(c, k, x + 9, y, 10, T) : groundKey(c, k, x, y, T, S); c.font = `500 13px ${FONT}`; c.textAlign = 'left'; c.fillStyle = T.ink; c.fillText(keyName(k), x + 26, y + .5); } y += 30; }
     if (!iso) { const w = 5 * cam.zoom; c.strokeStyle = T.ink; c.lineWidth = 1.5; trace(c, [[32, y - 3], [32, y + 4], [32 + w, y + 4], [32 + w, y - 3]]); c.stroke(); c.fillStyle = T.dim; c.font = `500 12px ${FONT}`; c.fillText(`${num(5 * p.settings.metres)} m`, 42 + w, y + 2); }
   }
   return cv;
+}
+/* Campione di una zona o di un tracciato, disegnato come sulla mappa in un riquadro di 20 pixel. */
+function groundKey(c, k, x, y, T, S) {
+  const u = 13, e = k.type === 'area' ? { ...k, id: 'key-' + k.kind, shape: 'rect', x: 0, y: 0, w: 20 / u, h: 18 / u } : { ...k, id: 'key-' + k.kind, w: Math.min(1, PATHS[k.kind].w), pts: [[0, 9 / u], [20 / u, 9 / u]] };
+  c.save(); c.setTransform(S * u, 0, 0, S * u, S * (x - 1), S * (y - 9)); c.beginPath(); c.rect(0, 0, 20 / u, 18 / u); c.clip(); paintGround(c, null, null, T, [e]); c.restore();
 }
 const toBytes = cv => new Promise((ok, no) => cv.toBlob(async b => b ? ok(new Uint8Array(await b.arrayBuffer())) : no(new Error('Immagine troppo grande: riduci la risoluzione.')), 'image/png'));
 
@@ -71,6 +79,7 @@ const assetNote = o => o.asset ? ` (${o.asset})` : '';
 const listMd = (t, a) => { const r = a.filter(x => x.name?.trim()); return r.length ? `**${t}**\n\n${r.map(x => `- ${x.qty > 1 ? x.qty + '× ' : ''}${x.name}${assetNote(x)}${x.note ? ` — ${x.note}` : ''}`).join('\n')}\n\n` : ''; };
 /* Un punto su una riga: nota, campi liberi e tag. */
 const markerMd = m => { const a = m.ann, x = [a.desc?.trim().replace(/\n+/g, ' '), ...a.fields.filter(f => f.name?.trim()).map(f => `${f.name}: ${f.note || '—'}`), a.tags && `tag: ${a.tags}`].filter(Boolean); return `- ${MARKERS[m.kind].label}: ${m.name}${assetNote(a)}${x.length ? ` — ${x.join('; ')}` : ''}`; };
+const groundMd = (p, e) => { const b = e.type === 'area' && (e.rot ? e : boundsOf(roomPoly(e))), k = p.settings.metres, d = e.ann.desc?.trim().replace(/\n+/g, ' '); return `- ${typeName(e)}: ${e.name} (${b ? sizeLabel(p, b.w, b.h) : `lunghezza ${num(lineLength(pathLine(e)) * k)} m, larghezza ${num(e.w * k)} m`})${d ? ` — ${d}` : ''}`; };
 function elementMd(p, e, h = '###') {
   const a = e.ann, k = p.settings.metres, C = codes(p), code = C[e.id]; let s = `${h} ${code ? code + ' — ' : ''}${e.name}\n\n`;
   const facts = [['Tipo', e.type === 'room' ? `Stanza ${(SHAPES[e.shape]?.label || 'disegnata a mano').toLowerCase()}` : e.type === 'stair' ? STAIRS[e.kind].label : TYPES[e.type]]];
@@ -80,7 +89,7 @@ function elementMd(p, e, h = '###') {
   if (a.setting) facts.push(['Ambientazione', a.setting]);
   if (a.tags) facts.push(['Tag', a.tags]);
   for (const f of a.fields) if (f.name?.trim()) facts.push([f.name, f.note || '—']);
-  if (e.type === 'room' || e.type === 'corridor') { const c = connections(p, e); if (c.length) facts.push(['Collegamenti', c.map(x => (C[x.el.id] ? C[x.el.id] + ' ' : '') + x.el.name + (['diretto', 'scala'].includes(x.via) ? '' : ` (tramite ${x.via})`)).join(', ')]); }
+  if (e.type === 'room' || e.type === 'corridor') { const c = connections(p, e); if (c.length) facts.push(['Collegamenti', c.map(x => (C[x.el.id] ? C[x.el.id] + ' ' : '') + x.el.name + (['diretto', 'scala'].includes(x.via) ? '' : ` (tramite ${x.via})`)).join(', ')]); const g = groundIn(p, e); if (g.length) facts.push(['Terreno', g.map(x => x.name).join(', ')]); }
   s += facts.map(([n, v]) => `- **${n}:** ${v}`).join('\n') + '\n\n';
   if (a.desc) s += a.desc.trim() + '\n\n';
   s += listMd('Nemici', a.enemies) + listMd('Oggetti', a.items) + listMd('Eventi e interazioni', a.events);
@@ -101,6 +110,7 @@ function buildMarkdown(p, lids, img) {
     const st = p.els.filter(e => e.type === 'stair' && onLevel(e, l.id)); if (st.length) { s += '### Scale e passaggi verticali\n\n'; for (const e of st) s += elementMd(p, e, '####'); }
     const rest = E.filter(e => e.type === 'marker' && !spaceAt(p, l.id, [e.x, e.y])); if (rest.length) s += X(`### Punti fuori dalle stanze\n\n${rest.map(markerMd).join('\n')}\n\n`);
     const other = E.filter(e => ['door', 'wall'].includes(e.type) && e.ann.desc); if (other.length) s += X(`### Porte, aperture e muri annotati\n\n${other.map(x => `- ${x.name}: ${x.ann.desc.replace(/\n+/g, ' ')}`).join('\n')}\n\n`);
+    const gr = E.filter(isGround); if (gr.length) s += X(`### Terreno e tracciati\n\n${gr.map(e => groundMd(p, e)).join('\n')}\n\n`);
   }
   s += assetTable(p, lids); return s.trimEnd() + '\n';
 }
