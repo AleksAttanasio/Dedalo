@@ -16,7 +16,7 @@ const ok = s => console.log('OK  ' + s);
 const running = [];
 try {
   let app = start(); running.push(app); let page = await connect(PORT, ORIGIN);
-  assert.equal(await page.run('document.title'), 'Dedalo — Editor di mappe');
+  assert.equal(await page.run('document.title'), 'Cripta di San Vito — Dedalo');
   assert.equal(await page.run('P().name'), 'Cripta di San Vito'); ok('avvio con la mappa di esempio');
   assert.equal(await page.run(`$('#redo').title`), 'Ripeti (Ctrl+Maiusc+Z)'); ok('scorciatoie di Windows');
   assert.equal(await page.run(`fetch('/js/assente.js').then(r => r.status)`), 404); ok('risorse incorporate');
