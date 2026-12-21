@@ -17,7 +17,7 @@ concurrency:
 jobs:
   mac:
     name: macOS
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
       - run: bash macos/build.sh

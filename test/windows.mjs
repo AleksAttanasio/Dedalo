@@ -32,7 +32,7 @@ try {
     $c = New-Object Windows.Automation.PropertyCondition($A::ClassNameProperty, '#32770')
     for ($i = 0; $i -lt 60; $i++) { $d = $A::RootElement.FindFirst($T::Descendants, $c); if ($d) { break }; Start-Sleep -Milliseconds 500 }
     if (-not $d) { throw 'La finestra di salvataggio non si e aperta' }
-    Start-Sleep 2; $d.SetFocus(); [Windows.Forms.SendKeys]::SendWait('^a' + '${file}' + '{ENTER}')`], { stdio: 'inherit', timeout: 90000 });
+    Start-Sleep 2; [Windows.Forms.SendKeys]::SendWait('^a' + '${file}' + '{ENTER}')`], { stdio: 'inherit', timeout: 90000 });
   const saved = await until('file salvato', () => existsSync(file) && JSON.parse(readFileSync(file, 'utf8')), 30000);
   assert.equal(saved.name, 'Cripta di San Vito'); assert.equal(saved.levels.length, 3); ok('salvataggio su file');
 
