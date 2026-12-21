@@ -31,6 +31,17 @@ Gli oggetti si agganciano alla griglia ogni mezza cella. Puoi cambiare passo, o 
 
 Spostando una stanza si spostano anche le porte e i punti al suo interno. Per evitarlo togli la spunta a **Le stanze trascinano contenuto e porte**.
 
+## Nomi sulla mappa
+
+I nomi di stanze e corridoi sono visibili da subito. Per nemici, oggetti, porte, scale, muri e ogni altro elemento scegli tu:
+
+- **Tutti insieme:** premi `N`, oppure **Vista → Nomi di tutti gli oggetti**. Premi di nuovo per spegnerli.
+- **Uno per uno:** seleziona uno o più oggetti e spunta **Mostra il nome sulla mappa**, a destra o nel menu del tasto destro. Il nome resta visibile anche quando gli altri sono spenti.
+
+Con tutti i nomi accesi, la stessa casella nasconde quelli che non ti servono. Funziona anche per stanze e corridoi, che hanno la loro voce nel menu **Vista**.
+
+I nomi compaiono anche nella vista esplosa e nelle immagini esportate. I nomi dei punti si vedono solo se in **Vista** è attiva la voce **Punti**.
+
 ## Livelli
 
 **+** accanto a *Livelli* ne aggiunge uno. Dal menu di ciascun livello puoi rinominarlo, duplicarlo, spostarlo o eliminarlo. Eliminare un livello elimina anche le scale collegate, ma puoi annullare.

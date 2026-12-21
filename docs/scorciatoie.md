@@ -47,6 +47,7 @@ Sulle tastiere Windows italiane `[` e `]` richiedono AltGr e la scorciatoia non 
 | Azione | Mac | Windows |
 | --- | --- | --- |
 | Pianta o Esploso | `E` | `E` |
+| Nomi di tutti gli oggetti | `N` | `N` |
 | Livello sopra, sotto | `Pag↑` `Pag↓` | `Pag↑` `Pag↓` |
 | Sposta la vista | `Spazio` + trascina | `Spazio` + trascina |
 | Zoom | `⌘` + rotella | `Ctrl` + rotella |

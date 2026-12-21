@@ -129,13 +129,15 @@ function wrap(ctx, s, max) {
   out.push(l); if (out.length > 3) { out.length = 3; out[2] += '…'; }
   return out.map(q => { if (ctx.measureText(q).width <= max) return q; while (q.length > 2 && ctx.measureText(q + '…').width > max) q = q.slice(0, -1); return q + '…'; });
 }
+/* Metà del tratto più lungo di una linea spezzata */
+function midOf(pts) { let bi = 1; for (let i = 1; i < pts.length; i++) if (dist(pts[i], pts[i - 1]) > dist(pts[bi], pts[bi - 1]) + .01) bi = i; const [a, b] = [pts[bi - 1], pts[bi]]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
 const hits = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 
 function paintLabels(ctx, p, lid, v, T, o, h = 0) {
   const L = levelEls(p, lid), z = v.cam.zoom, k = o.labelScale || 1, busy = [], C = o.codeMap || codes(p), wallH = v.plan ? 0 : o.wallH || 0;
   const mr = clamp(z * .42, 7, 13) * k; v.screen(ctx); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.setLineDash([]);
   const pins = o.markers === false ? [] : L.filter(e => e.type === 'marker').map(m => {
-    const [x, y0] = v.toScreen(m.x, m.y, h), y = v.plan ? y0 : v.toScreen(m.x, m.y, h + wallH + .7)[1]; busy.push([x - mr - 3, y - mr - 3, x + mr + 3, Math.max(y, y0) + mr + 3]); if (o.markerNames && z > 12) { ctx.font = `500 ${10 * k}px ${FONT}`; const w = ctx.measureText(m.name).width / 2 + 3; busy.push([x - w, y + mr, x + w, y + mr + 15 * k]); } return { m, x, y, y0 };
+    const [x, y0] = v.toScreen(m.x, m.y, h), y = v.plan ? y0 : v.toScreen(m.x, m.y, h + wallH + .7)[1]; busy.push([x - mr - 3, y - mr - 3, x + mr + 3, Math.max(y, y0) + mr + 3]); return { m, x, y, y0 };
   });
   /* Destinazione delle scale */
   if (z > 7) for (const e of L) if (e.type === 'stair') for (const q of stairEnds(e, lid)) {
@@ -148,41 +150,53 @@ function paintLabels(ctx, p, lid, v, T, o, h = 0) {
     ctx.fillStyle = T.stairInk; ctx.strokeStyle = T.stair; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(b[0], b[1], w, fs * 1.6, 4 * k); ctx.fill(); ctx.stroke(); ctx.fillStyle = lum(T.stairInk) > .55 ? '#111114' : '#fff'; ctx.fillText(s, x, y + .5);
     const f = boundsOf((run ? stairQuad(e) : elPoints(e, lid)).map(c => v.toScreen(...c, h))); busy.push([f.x - 5, f.y - 3, f.x + f.w + 5, f.y + f.h + 3]);
   }
-  if (o.names !== false) {
-    for (const e of L) if (e.type === 'room' && !e.noLabel) {
-      const P = roomPoly(e), c = roomCenter(e), sb = boundsOf(P.map(q => v.toScreen(...q, h))), fs = clamp(z * .5, 8, 15) * k; if (sb.w < 22 || sb.h < 12) continue;
-      ctx.font = `600 ${fs}px ${FONT}`; const max = Math.max(26, sb.w * .86), lines = wrap(ctx, e.name, max), code = o.codes && C[e.id], w = Math.max(...lines.map(s => ctx.measureText(s).width)), H = (lines.length + (code ? .85 : 0)) * fs * 1.2;
-      const [cx, cy] = v.toScreen(...c, h); let at = null, st = fs * .8;
-      const tries = [[0, 0]]; for (let i = 1; i < 14; i++) for (const [a, b] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) tries.push([a * i, b * i]);
-      for (const [i, j] of tries) {
-        const x = cx + i * st, y = cy + j * st, b = [x - w / 2, y - H / 2, x + w / 2, y + H / 2];
-        if (busy.some(q => hits(q, b))) continue;
-        if ((i || j) && ![[x - w * .45, b[1]], [x + w * .45, b[1]], [x - w * .45, b[3]], [x + w * .45, b[3]]].every(q => inPoly(v.toWorld(...q, h), P))) continue;
-        at = [x, y]; busy.push(b); break;
-      }
-      const f = e.color || T.floor, ink = inkOn(f); const lx = at ? at[0] : cx; let y = (at ? at[1] : cy) - H / 2 + fs * .6;
-      if (code) { ctx.font = `500 ${fs * .8}px ${FONT}`; ctx.globalAlpha = .85; haloText(ctx, code, lx, y, ink, f); ctx.globalAlpha = 1; y += fs * 1.02; ctx.font = `600 ${fs}px ${FONT}`; }
-      for (const s of lines) { haloText(ctx, s, lx, y, ink, f); y += fs * 1.2; }
+  /* Nomi di punti, porte, scale e muri: accanto all'oggetto, sul primo lato libero; se non ce n'è, sotto. */
+  const tags = [], tf = clamp(z * .34, 10, 12) * k; ctx.font = `500 ${tf}px ${FONT}`;
+  const tag = (e, b) => {
+    if (z <= 7 && !e.label) return; const w = ctx.measureText(e.name).width, g = 3 * k + .5, gx = 5 * k + .5, cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, at = (x, y) => [x - w / 2 - 2, y - tf * .45, x + w / 2 + 2, y + tf * .45];
+    const spots = [[cx, b[3] + g + tf * .6], [cx, b[1] - g - tf * .6], [b[2] + gx + w / 2 + 2, cy], [b[0] - gx - w / 2 - 2, cy], [cx, b[3] + g + tf * 1.9], [cx, b[1] - g - tf * 1.9], ...[[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([i, j]) => [i > 0 ? b[2] + w / 2 : b[0] - w / 2, j > 0 ? b[3] + g + tf * .6 : b[1] - g - tf * .6])], s = spots.find(q => !busy.some(r => hits(r, at(...q)))) || spots[0];
+    busy.push(at(...s)); tags.push([e.name, ...s]);
+  };
+  for (const { m, x, y } of pins) if (labelShown(m, o)) tag(m, [x - mr, y - mr, x + mr, y + mr]);
+  for (const e of L) if (['door', 'stair', 'wall'].includes(e.type) && labelShown(e, o)) {
+    let q, up = 0;
+    if (e.type === 'stair') q = STAIRS[e.kind].run ? stairQuad(e) : elPoints(e, lid);
+    else { up = wallH; const [x, y, r] = e.type === 'door' ? [e.x, e.y, .3] : [...midOf(e.pts), e.w / 2], [dx, dy] = e.type === 'door' ? rotate(e.w / 2, 0, e.rot * Math.PI / 180) : [0, 0]; q = [[x - dx, y - dy], [x + dx, y + dy]].flatMap(([a, c]) => [[a - r, c - r], [a + r, c + r]]); }
+    const f = boundsOf(q.map(c => v.toScreen(...c, h + up))); tag(e, [f.x, f.y, f.x + f.w, f.y + f.h]);
+  }
+  for (const e of L) if (e.type === 'room' && labelShown(e, o)) {
+    const P = roomPoly(e), c = roomCenter(e), sb = boundsOf(P.map(q => v.toScreen(...q, h))), fs = clamp(z * .5, 8, 15) * k; if (sb.w < 22 || sb.h < 12) continue;
+    ctx.font = `600 ${fs}px ${FONT}`; const max = Math.max(26, sb.w * .86), lines = wrap(ctx, e.name, max), code = o.codes && C[e.id], w = Math.max(...lines.map(s => ctx.measureText(s).width)), H = (lines.length + (code ? .85 : 0)) * fs * 1.2;
+    const [cx, cy] = v.toScreen(...c, h); let at = null, st = fs * .8;
+    const tries = [[0, 0]]; for (let i = 1; i < 14; i++) for (const [a, b] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) tries.push([a * i, b * i]);
+    for (const [i, j] of tries) {
+      const x = cx + i * st, y = cy + j * st, b = [x - w / 2, y - H / 2, x + w / 2, y + H / 2];
+      if (busy.some(q => hits(q, b))) continue;
+      if ((i || j) && ![[x - w * .45, b[1]], [x + w * .45, b[1]], [x - w * .45, b[3]], [x + w * .45, b[3]]].every(q => inPoly(v.toWorld(...q, h), P))) continue;
+      at = [x, y]; busy.push(b); break;
     }
-    for (const e of L) if (e.type === 'corridor' && !e.noLabel) {
-      let bi = 1; for (let i = 1; i < e.pts.length; i++) if (dist(e.pts[i], e.pts[i - 1]) > dist(e.pts[bi], e.pts[bi - 1]) + .01) bi = i;
-      const a = v.toScreen(...e.pts[bi - 1], h), b = v.toScreen(...e.pts[bi], h), len = dist(a, b), fs = clamp(z * .36, 7.5, 12) * k; ctx.font = `500 ${fs}px ${FONT}`;
-      const code = o.codes ? C[e.id] : ''; if (e.w * z * v.sp < fs) continue;
-      let r = Math.atan2(b[1] - a[1], b[0] - a[0]); if (r > Math.PI / 2 + .01 || r <= -Math.PI / 2 + .01) r += Math.PI;
-      /* Il nome scorre lungo il tratto finché trova posto; se non c'è, resta il solo codice. */
-      let put = null; for (const s of code ? [code + '  ' + e.name, code] : [e.name]) {
-        const w = ctx.measureText(s).width, room = len - w - 6; if (room < 0) continue;
-        for (const t of [.5, .35, .65, .2, .8, 0, 1]) {
-          const d = (w / 2 + 3 + room * t) / len, x = a[0] + (b[0] - a[0]) * d, y = a[1] + (b[1] - a[1]) * d, bw = (Math.abs(Math.cos(r)) * w + Math.abs(Math.sin(r)) * fs) / 2, bh = (Math.abs(Math.sin(r)) * w + Math.abs(Math.cos(r)) * fs) / 2;
-          if (!busy.some(q => hits(q, [x - bw, y - bh, x + bw, y + bh]))) { put = [s, x, y]; break; }
-        } if (put) break;
-      }
-      if (!put) continue; const f = e.color || T.corridor; ctx.save(); ctx.translate(put[1], put[2]); ctx.rotate(r); haloText(ctx, put[0], 0, 0, inkOn(f), f); ctx.restore();
+    const f = e.color || T.floor, ink = inkOn(f); const lx = at ? at[0] : cx; let y = (at ? at[1] : cy) - H / 2 + fs * .6;
+    if (code) { ctx.font = `500 ${fs * .8}px ${FONT}`; ctx.globalAlpha = .85; haloText(ctx, code, lx, y, ink, f); ctx.globalAlpha = 1; y += fs * 1.02; ctx.font = `600 ${fs}px ${FONT}`; }
+    for (const s of lines) { haloText(ctx, s, lx, y, ink, f); y += fs * 1.2; }
+  }
+  for (const e of L) if (e.type === 'corridor' && labelShown(e, o)) {
+    let bi = 1; for (let i = 1; i < e.pts.length; i++) if (dist(e.pts[i], e.pts[i - 1]) > dist(e.pts[bi], e.pts[bi - 1]) + .01) bi = i;
+    const a = v.toScreen(...e.pts[bi - 1], h), b = v.toScreen(...e.pts[bi], h), len = dist(a, b), fs = clamp(z * .36, 7.5, 12) * k; ctx.font = `500 ${fs}px ${FONT}`;
+    const code = o.codes ? C[e.id] : ''; if (e.w * z * v.sp < fs) continue;
+    let r = Math.atan2(b[1] - a[1], b[0] - a[0]); if (r > Math.PI / 2 + .01 || r <= -Math.PI / 2 + .01) r += Math.PI;
+    /* Il nome scorre lungo il tratto finché trova posto; se non c'è, resta il solo codice. */
+    let put = null; for (const s of code ? [code + '  ' + e.name, code] : [e.name]) {
+      const w = ctx.measureText(s).width, room = len - w - 6; if (room < 0) continue;
+      for (const t of [.5, .35, .65, .2, .8, 0, 1]) {
+        const d = (w / 2 + 3 + room * t) / len, x = a[0] + (b[0] - a[0]) * d, y = a[1] + (b[1] - a[1]) * d, bw = (Math.abs(Math.cos(r)) * w + Math.abs(Math.sin(r)) * fs) / 2, bh = (Math.abs(Math.sin(r)) * w + Math.abs(Math.cos(r)) * fs) / 2;
+        if (!busy.some(q => hits(q, [x - bw, y - bh, x + bw, y + bh]))) { put = [s, x, y]; break; }
+      } if (put) break;
     }
+    if (!put) continue; const f = e.color || T.corridor; ctx.save(); ctx.translate(put[1], put[2]); ctx.rotate(r); haloText(ctx, put[0], 0, 0, inkOn(f), f); ctx.restore();
   }
   for (const e of L) if (e.type === 'text') { const [x, y] = v.toScreen(e.x, e.y, h), fs = e.size * z; if (fs < 3) continue; ctx.save(); ctx.translate(x, y); ctx.rotate((e.rot || 0) * Math.PI / 180); ctx.font = `600 ${fs}px ${FONT}`; haloText(ctx, e.name, 0, 0, e.color || T.ink, T.bg); ctx.restore(); }
   for (const { m, x, y, y0 } of pins) { if (!v.plan) { ctx.strokeStyle = m.color || MARKERS[m.kind].color; ctx.lineWidth = 1.5; trace(ctx, [[x, y0], [x, y]]); ctx.stroke(); } drawMarker(ctx, m, x, y, mr, T); }
-  if (o.markerNames && z > 12) { ctx.font = `500 ${10 * k}px ${FONT}`; for (const { m, x, y } of pins) haloText(ctx, m.name, x, y + mr + 8 * k, T.ink, T.bg); }
+  ctx.font = `500 ${tf}px ${FONT}`; for (const [s, x, y] of tags) haloText(ctx, s, x, y, T.ink, T.bg);
 }
 
 /* ---------- Vista completa ---------- */

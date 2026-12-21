@@ -8,7 +8,7 @@ Una mappa è un file JSON con estensione `.dedalo.json`, in UTF-8. All'apertura 
 | --- | --- |
 | `format` | Sempre `"dedalo"`: senza, il file viene rifiutato |
 | `id`, `name` | Identificativo e nome |
-| `settings` | Tra gli altri: `metres` (metri per cella), `wall` (spessore dei muri), `ghost` (visibilità degli altri livelli), `theme` (`dark`, `blueprint`, `paper`) |
+| `settings` | Tra gli altri: `metres` (metri per cella), `wall` (spessore dei muri), `ghost` (visibilità degli altri livelli), `theme` (`dark`, `blueprint`, `paper`), `names` (nomi di stanze e corridoi), `labels` (nomi di tutti gli altri oggetti) |
 | `levels` | Livelli, **dal più basso al più alto** |
 | `els` | Oggetti di tutti i livelli |
 | `assets` | Libreria degli asset: `name` completo e `tag` |
@@ -22,6 +22,8 @@ Le coordinate sono in celle: `x` cresce verso destra, `y` verso il basso. Le rot
 ## Oggetti
 
 Tutti hanno `id`, `type`, `level`, `name`, `color` (`#rrggbb` o `null`), `rot` e `ann`. `hidden` e `locked` sono facoltativi; `seq` è l'ordine di creazione, usato per i codici.
+
+Anche `label` e `noLabel` sono facoltativi: `label` mostra il nome dell'oggetto quando `names` o `labels` è spento, `noLabel` lo nasconde quando è acceso.
 
 | `type` | Campi propri |
 | --- | --- |

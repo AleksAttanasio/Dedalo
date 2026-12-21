@@ -102,8 +102,18 @@ const newAnn = () => ({ setting: '', desc: '', enemies: [], items: [], events: [
 const newLevel = name => ({ id: uid(), name, visible: true, locked: false, opacity: 1, height: 3, desc: '' });
 const newProject = name => ({
   format: 'dedalo', version: 1, id: uid(), name, levels: [newLevel('Piano terra')], els: [], assets: [],
-  settings: { theme: 'dark', wall: .25, metres: 1, ghost: .35, grid: true, names: true, markers: true, carry: true }
+  settings: { theme: 'dark', wall: .25, metres: 1, ghost: .35, grid: true, names: true, labels: false, markers: true, carry: true }
 });
+
+/* ---------- Nomi sulla mappa ----------
+   names vale per stanze e corridoi, labels per tutti gli altri oggetti. Se attivi mostrano tutti i nomi tranne quelli esclusi (noLabel);
+   se spenti, solo quelli scelti uno per uno (label). I testi non hanno etichetta: il nome è il testo stesso. */
+const labelsAll = (e, o) => !!(e.type === 'room' || e.type === 'corridor' ? o.names : o.labels);
+const labelShown = (e, o) => labelsAll(e, o) ? !e.noLabel : !!e.label;
+function setLabel(e, o, on) {
+  if (e.type === 'text') return; const all = labelsAll(e, o);
+  if (on) { delete e.noLabel; if (!all) e.label = true; } else { delete e.label; if (all) e.noLabel = true; }
+}
 
 /* ---------- Asset di gioco ----------
    La mappa ha una libreria { name: nome completo, tag }. Nei testi si scrive @tag; l'esportazione lo sostituisce con il nome completo. */

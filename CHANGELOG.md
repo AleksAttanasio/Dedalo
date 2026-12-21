@@ -1,5 +1,9 @@
 # Novità
 
+## Prossima versione
+
+- Nomi di nemici, oggetti, porte, scale e muri sulla mappa: tutti insieme con `N`, oppure scelti uno per uno
+
 ## 1.0.0
 
 Prima versione pubblica, per Mac e Windows.
