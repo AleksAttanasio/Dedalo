@@ -43,8 +43,9 @@ function paintFloors(ctx, p, lid, T) {
   for (const e of L) if (e.type === 'corridor') { const o = corridorOpen(p, e); trace(ctx, extended(e.pts, o[0], o[1])); ctx.strokeStyle = e.color || T.corridor; ctx.lineWidth = e.w; ctx.stroke(); }
   for (const e of L) if (e.type === 'room') { trace(ctx, roomPoly(e), true); ctx.fillStyle = e.color || T.floor; ctx.fill(); }
 }
-/* I muri nascono su uno strato trasparente: i corridoi e le porte lo "bucano" dove serve. */
-function paintWalls(ctx, p, lid, color) {
+/* I muri nascono su uno strato trasparente: i corridoi e le porte lo "bucano" dove serve.
+   In pianta si vedono tutte le aperture; at (da 0 a 1) limita a quelle aperte a quell'altezza. */
+function paintWalls(ctx, p, lid, color, at = null) {
   const L = levelEls(p, lid), t = p.settings.wall, cor = L.filter(e => e.type === 'corridor'), rooms = L.filter(e => e.type === 'room');
   const cut = f => { ctx.globalCompositeOperation = 'destination-out'; f(); ctx.globalCompositeOperation = 'source-over'; };
   ctx.strokeStyle = ctx.fillStyle = color; ctx.lineJoin = 'miter'; ctx.miterLimit = 6; ctx.lineCap = 'butt';
@@ -52,28 +53,34 @@ function paintWalls(ctx, p, lid, color) {
   for (const e of rooms) { trace(ctx, roomPoly(e), true); cut(() => ctx.fill()); ctx.lineWidth = t; ctx.stroke(); }
   for (const e of cor) { const o = corridorOpen(p, e); trace(ctx, extended(e.pts, o[0] || -t / 2, o[1] || -t / 2)); ctx.lineWidth = Math.max(.01, e.w - t); cut(() => ctx.stroke()); }
   for (const e of L) if (e.type === 'wall') { trace(ctx, e.pts); ctx.lineWidth = e.w; ctx.lineCap = 'square'; ctx.stroke(); ctx.lineCap = 'butt'; }
-  for (const e of L) if (e.type === 'door') {
+  for (const e of L) if (e.type === 'door' && (at === null || openAt(p, e, at))) {
     ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.rot * Math.PI / 180);
-    cut(() => ctx.fillRect(-e.w / 2, -t * .75, e.w, t * 1.5)); ctx.restore();
+    trace(ctx, openingShape(e, doorDepth(p, e) + t * .5), true); cut(() => ctx.fill()); ctx.restore();
   }
 }
 function paintDoors(ctx, p, lid, T) {
   const t = p.settings.wall;
   for (const e of levelEls(p, lid)) if (e.type === 'door') {
-    const w = e.w, col = e.color || T.wall;
-    ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.rot * Math.PI / 180); if (e.flip) ctx.scale(1, -1); if (e.hinge) ctx.scale(-1, 1);
-    ctx.fillStyle = T.corridor; ctx.fillRect(-w / 2, -t * .55, w, t * 1.1);
+    const w = e.w, col = e.color || T.wall, D = doorDepth(p, e), f = D / 2 - t * .1;
+    ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.rot * Math.PI / 180); if (!isOpening(e)) { if (e.flip) ctx.scale(1, -1); if (e.hinge) ctx.scale(-1, 1); }
+    ctx.fillStyle = T.corridor; trace(ctx, openingShape(e, D + t * .1), true); ctx.fill();
     ctx.strokeStyle = ctx.fillStyle = col; ctx.lineWidth = .07; ctx.lineCap = 'butt'; ctx.setLineDash([]);
     const leaf = (x, dir, r) => { ctx.lineWidth = .11; trace(ctx, [[x, 0], [x, -r]]); ctx.stroke(); ctx.lineWidth = .05; ctx.beginPath(); ctx.arc(x, 0, r, -Math.PI / 2, dir > 0 ? 0 : -Math.PI, dir < 0); ctx.stroke(); };
-    const rect = () => ctx.strokeRect(-w / 2, -t * .4, w, t * .8);
+    const rect = () => ctx.strokeRect(-w / 2, -f, w, f * 2);
     if (e.kind === 'door') leaf(-w / 2, 1, w);
     if (e.kind === 'double') { leaf(-w / 2, 1, w / 2); leaf(w / 2, -1, w / 2); }
-    if (e.kind === 'locked') { ctx.fillStyle = '#f5c542'; ctx.fillRect(-w / 2, -t * .4, w, t * .8); ctx.fillStyle = '#111114'; ctx.beginPath(); ctx.arc(0, 0, t * .28, 0, 7); ctx.fill(); }
+    if (e.kind === 'locked') { ctx.fillStyle = '#f5c542'; ctx.fillRect(-w / 2, -f, w, f * 2); ctx.fillStyle = '#111114'; ctx.beginPath(); ctx.arc(0, 0, t * .28, 0, 7); ctx.fill(); }
     if (e.kind === 'secret') { ctx.setLineDash([.16, .12]); rect(); ctx.setLineDash([]); ctx.font = `700 .62px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.translate(0, -.62); if (e.hinge) ctx.scale(-1, 1); if (e.flip) ctx.scale(1, -1); ctx.rotate((e.flip ? 1 : -1) * (e.hinge ? -1 : 1) * e.rot * Math.PI / 180); ctx.fillStyle = T.ink; ctx.fillText('S', 0, 0); }
     if (e.kind === 'gate') { for (let i = 0, n = Math.max(3, Math.round(w / .3)); i <= n; i++) { ctx.beginPath(); ctx.arc(-w / 2 + w * i / n, 0, .065, 0, 7); ctx.fill(); } trace(ctx, [[-w / 2, 0], [w / 2, 0]]); ctx.lineWidth = .03; ctx.stroke(); }
     if (e.kind === 'window') { rect(); trace(ctx, [[-w / 2, 0], [w / 2, 0]]); ctx.stroke(); }
+    /* Macerie ai lati del buco */
+    if (e.kind === 'hole') for (const [x, y, r] of [[-.3, .5, .1], [-.12, .8, .06], [.28, .62, .08], [.1, -.6, .09], [-.34, -.75, .06], [.36, -.85, .05]]) { ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = i * 1.257 + x * 9, k = r * (i % 2 ? .75 : 1.1); ctx.lineTo(x * w + Math.cos(a) * k, Math.sign(y) * (D / 2 + Math.abs(y) * .4) + Math.sin(a) * k); } ctx.fill(); }
     ctx.restore();
   }
+}
+/* Vetri nella vista esplosa, uno strato per volta come i muri. */
+function paintGlass(ctx, p, lid, at) {
+  for (const e of levelEls(p, lid)) if (e.type === 'door' && e.kind === 'window' && openAt(p, e, at)) { ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.rot * Math.PI / 180); ctx.fillStyle = 'rgba(120,190,255,.3)'; ctx.fillRect(-e.w / 2, -.03, e.w, .06); ctx.restore(); }
 }
 function paintStairs(ctx, p, lid, T) {
   for (const e of levelEls(p, lid)) if (e.type === 'stair') {
@@ -227,9 +234,11 @@ function renderView(ctx, p, v, o) {
     paintFloors(c, p, l.id, T); paintDoors(c, p, l.id, T); paintStairs(c, p, l.id, T);
     /* Estrusione: lo strato dei muri è ripetuto in altezza, dal basso verso l'alto. */
     const res = Math.min(v.cam.zoom * S, 3000 / Math.max(B.w, B.h)), px = wallH * v.cam.zoom * v.cp * S, n = Math.min(60, Math.ceil(px / 1.2));
-    const layer = (name, col) => { const w = buffer(name, B.w * res, B.h * res); w.setTransform(res, 0, 0, res, -B.x * res, -B.y * res); paintWalls(w, p, l.id, col); return w.canvas; };
-    if (n > 0) { const side = layer('side', T.side); for (let k = 0; k < n; k++) { v.apply(c, h, wallH * k / n); c.drawImage(side, B.x, B.y, side.width / res, side.height / res); } }
-    const top = layer('top', T.wall); v.apply(c, h, wallH); c.drawImage(top, B.x, B.y, top.width / res, top.height / res);
+    const layer = (name, col, at) => { const w = buffer(name, B.w * res, B.h * res); w.setTransform(res, 0, 0, res, -B.x * res, -B.y * res); paintWalls(w, p, l.id, col, at); return w.canvas; };
+    /* Lo strato si ridisegna solo dove finestre e buchi iniziano o finiscono. */
+    const cuts = levelEls(p, l.id).filter(isOpening); let side, was;
+    for (let k = 0; k < n; k++) { const f = k / n, key = cuts.map(e => +openAt(p, e, f)).join(''); if (key !== was) { side = layer('side', T.side, f); was = key; } v.apply(c, h, wallH * f); c.drawImage(side, B.x, B.y, side.width / res, side.height / res); if (cuts.length) paintGlass(c, p, l.id, f); }
+    const top = layer('top', T.wall, n > 0 ? 1 : null); v.apply(c, h, wallH); c.drawImage(top, B.x, B.y, top.width / res, top.height / res);
     if (o.sel) for (const e of levelEls(p, l.id)) if (o.sel.has(e.id)) { v.apply(c, h, wallH); outline(c, e, l.id, v); }
     paintLabels(c, p, l.id, v, T, o, h);
     v.screen(c); const cs = [[B.x, B.y], [B.x + B.w, B.y], [B.x + B.w, B.y + B.h], [B.x, B.y + B.h]].map(q => v.toScreen(...q, h)), lc = cs.reduce((a, b) => b[0] < a[0] ? b : a);

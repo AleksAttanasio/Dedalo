@@ -117,6 +117,9 @@ input[type=range]{accent-color:var(--accent);width:100%;min-width:0}
 .item.f{grid-template-columns:92px 1fr 24px}
 .item .ib{width:24px;height:24px}
 .item .note{grid-column:2/-1}
+.item .mk{height:26px;display:grid;place-items:center}
+.item .go{grid-column:3/-1;justify-self:end}
+.item textarea.note{min-height:52px}
 .empty{color:var(--ink2);margin:0 0 4px}
 .links{display:grid;gap:1px}
 .links button{display:flex;gap:8px;align-items:center;height:28px;border-radius:6px;padding:0 6px;margin:0 -6px;text-align:left;min-width:0}

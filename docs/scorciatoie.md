@@ -12,6 +12,7 @@ Nell'app le trovi in **Scorciatoie**, in basso a sinistra, o premendo `?`.
 | `P` | Stanza a poligono | `M` | Punto |
 | `F` | Stanza a mano libera | `T` | Testo |
 | `C` | Corridoio | `A` | Asset di gioco |
+| `O` | Finestra o buco nel muro | `I` | Annotazione |
 
 ## Modifica
 

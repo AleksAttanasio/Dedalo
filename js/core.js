@@ -21,6 +21,9 @@ const ICONS = {
   corridor: 'M3 8h13v13M3 14h7v7',
   wall: 'M3 5h18v14H3zM3 12h18M9 5v7M15 12v7',
   door: 'M5 20V4a15 15 0 0 1 15 16M2 20h3M20 20h2',
+  window: 'M4 4h16v16H4zM12 4v16M4 12h16',
+  hole: 'M3 5h18v14H3zM8 9l3 1.5L14 8l3 3-1 4-3.5-1L9 16l-2-3z',
+  note: 'M4 4h16v12H11l-5 4v-4H4zM8 8.5h8M8 12h5',
   stairs: 'M3 20h5v-4h4v-4h4V8h5',
   pin: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   text: 'M5 7V5h14v2M12 5v14M9 19h6',
@@ -87,14 +90,21 @@ const MARKERS = {
   npc: { label: 'PNG', plural: 'PNG', color: '#b9a2ff', icon: 'user' },
   trap: { label: 'Trappola', plural: 'Trappole', color: '#ff8a5c', icon: 'trap' },
   start: { label: 'Inizio', plural: 'Inizio', color: '#e9e9ee', icon: 'play' },
-  exit: { label: 'Uscita', plural: 'Uscite', color: '#a3d65c', icon: 'exit' }
+  exit: { label: 'Uscita', plural: 'Uscite', color: '#a3d65c', icon: 'exit' },
+  note: { label: 'Annotazione', plural: 'Annotazioni', color: '#ffe08a', icon: 'note' }
 };
-const DOORS = { door: 'Porta', double: 'Porta doppia', locked: 'Porta chiusa a chiave', secret: 'Passaggio segreto', gate: 'Grata', open: 'Varco aperto', window: 'Finestra' };
+const DOORS = { door: 'Porta', double: 'Porta doppia', locked: 'Porta chiusa a chiave', secret: 'Passaggio segreto', gate: 'Grata', open: 'Varco aperto', window: 'Finestra', hole: 'Buco nel muro' };
+/* Finestre e buchi occupano solo una parte dell'altezza del muro: misure in metri, proprie o predefinite. */
+const OPENINGS = { window: { sill: 1, tall: 1.2 }, hole: { sill: 0, tall: 1.8 } };
+const isOpening = e => e.type === 'door' && !!OPENINGS[e.kind];
+const openingSize = e => ({ sill: e.sill ?? OPENINGS[e.kind].sill, tall: e.tall ?? OPENINGS[e.kind].tall });
+const passable = e => isOpening(e) ? e.pass ?? e.kind === 'hole' : true;
 const STAIRS = {
   stairs: { label: 'Scala', run: true }, ramp: { label: 'Rampa', run: true }, spiral: { label: 'Scala a chiocciola' },
   ladder: { label: 'Scala a pioli' }, lift: { label: 'Ascensore' }, hatch: { label: 'Botola' }
 };
 const TYPES = { room: 'Stanza', corridor: 'Corridoio', wall: 'Muro', door: 'Porta', stair: 'Scala', marker: 'Punto', text: 'Testo' };
+const typeName = e => isOpening(e) || e.type === 'marker' && e.kind === 'note' ? (DOORS[e.kind] || MARKERS[e.kind].label) : TYPES[e.type];
 const SETTINGS_LIST = ['Atrio', 'Armeria', 'Biblioteca', 'Caverna', 'Cripta', 'Cucina', 'Dormitorio', 'Esterno', 'Foresta', 'Giardino', 'Hangar', 'Laboratorio', 'Magazzino', 'Mensa', 'Miniera', 'Prigione', 'Rovine', 'Sala del trono', 'Santuario', 'Sala macchine', 'Ufficio'];
 const SWATCHES = ['#55565e', '#6b5f55', '#7a4a45', '#76623a', '#4e6a4a', '#3f6a6a', '#456087', '#5b5089', '#7a4c74'];
 
@@ -221,8 +231,10 @@ function sanitizeProject(d) {
     const ann = { ...newAnn(), ...e.ann };
     for (const k of ['enemies', 'items', 'events', 'fields']) if (!Array.isArray(ann[k])) ann[k] = [];
     for (const o of [ann, ...ann.enemies]) if (o && 'asset' in o && (typeof o.asset !== 'string' || !o.asset)) delete o.asset;
+    for (const [k, min] of [['sill', 0], ['tall', .1]]) if (k in e && !(Number.isFinite(e[k]) && e[k] >= min)) delete e[k];
+    if ('pass' in e && typeof e.pass !== 'boolean') delete e.pass;
     if (!Number.isFinite(e.seq)) delete e.seq; delete e.assets;
-    return { rot: 0, color: null, ...e, id, name: String(e.name || TYPES[e.type]), ann };
+    return { rot: 0, color: null, ...e, id, name: String(e.name || typeName(e)), ann };
   });
   return p;
 }
@@ -343,9 +355,28 @@ function nearestWall(p, lid, pt) {
   }
   return best;
 }
+/* Spessore da forare: i muri interni possono essere più spessi di quelli delle stanze. */
+const doorDepth = (p, e) => geo.memo('d' + e.id, () => levelEls(p, e.level).reduce((m, w) => w.type === 'wall' && lineDist([e.x, e.y], w.pts) < w.w / 2 ? Math.max(m, w.w) : m, p.settings.wall));
+/* Tratto d'altezza aperto, da 0 (pavimento) a 1 (cima del muro). Le porte lo aprono tutto. */
+function openBand(p, e) {
+  if (!isOpening(e)) return [0, 1]; const H = p.levels.find(l => l.id === e.level).height, { sill, tall } = openingSize(e); return [sill / H, Math.min(1, (sill + tall) / H)];
+}
+const openAt = (p, e, f) => { const [a, b] = openBand(p, e); return f >= a && a < 1 && (f < b || b >= 1); };
+/* Contorno forato, centrato sull'origine: i buchi hanno i bordi spezzati. */
+function openingShape(e, depth) {
+  const x = e.w / 2, y = depth / 2; if (e.kind !== 'hole') return [[-x, -y], [x, -y], [x, y], [-x, y]];
+  const j = Math.min(.22, e.w * .12); return [[-x, -y], [x - j, -y], [x, -y * .4], [x - j * .8, y * .15], [x - j * .1, y * .6], [x - j * .6, y], [-x + j * .9, y], [-x + j * .2, y * .45], [-x + j, 0], [-x + j * .3, -y * .5]];
+}
 const roomAt = (p, lid, pt) => levelEls(p, lid).findLast(e => e.type === 'room' && inPoly(pt, roomPoly(e)));
 const spaceAt = (p, lid, pt) => roomAt(p, lid, pt) || levelEls(p, lid).findLast(e => e.type === 'corridor' && lineDist(pt, e.pts) <= e.w / 2);
 const markersIn = (p, el) => levelEls(p, el.level).filter(m => m.type === 'marker' && spaceAt(p, el.level, [m.x, m.y]) === el);
+
+/* Punti della stanza da mostrare in ciascuna lista. Quelli con lo stesso nome di una voce della lista sono la voce stessa, già collocata: non si ripetono. */
+const LIST_KINDS = { enemies: ['enemy', 'boss'], items: ['item', 'key'], events: ['interact', 'trap', 'npc', 'checkpoint'] };
+function placedIn(p, el, k) {
+  const norm = s => String(s ?? '').trim().toLowerCase(), names = new Set(el.ann[k].map(r => norm(r.name)));
+  return LIST_KINDS[k] ? markersIn(p, el).filter(m => LIST_KINDS[k].includes(m.kind) && !names.has(norm(m.name))) : [];
+}
 
 /* L'estremo del corridoio tocca una stanza o un altro corridoio? In caso contrario è un vicolo cieco. */
 function touches(p, el, pt, other) {
@@ -371,7 +402,7 @@ function connections(p, el) {
     if (el.type === 'corridor' && [el.pts[0], el.pts.at(-1)].some(q => touches(p, el, q, o))) add(o, 'diretto');
     if (o.type === 'corridor' && [o.pts[0], o.pts.at(-1)].some(q => touches(p, o, q, el))) add(o, 'diretto');
   }
-  for (const d of L) if (d.type === 'door' && d.kind !== 'window' && near(el, [d.x, d.y])) for (const o of spaces) if (near(o, [d.x, d.y])) add(o, d.name);
+  for (const d of L) if (d.type === 'door' && passable(d) && near(el, [d.x, d.y])) for (const o of spaces) if (near(o, [d.x, d.y])) add(o, d.name);
   for (const s of L) if (s.type === 'stair') for (const [e, f] of [[s.a, s.b], [s.b, s.a]])
     if (e.level === el.level && spaceAt(p, e.level, [e.x, e.y]) === el) {
       const o = spaceAt(p, f.level, [f.x, f.y]); if (o) add(o, s.name); else out.set(s.id, { el: s, via: 'scala' });
