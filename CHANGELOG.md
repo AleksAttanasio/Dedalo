@@ -1,6 +1,6 @@
 # Novità
 
-## Prossima versione
+## 1.1.0
 
 - Corridoi che si diramano da un vertice, con un clic, e angoli curvi con raggio regolabile
 - Zone di terreno con il nuovo strumento `Z`: acqua, vegetazione, sabbia, fango, rocce, ghiaccio, lava e altre, con forme, a poligono o a mano libera
@@ -12,6 +12,9 @@
 - Annotazioni in qualsiasi punto della mappa con il nuovo strumento `I`
 - Nemici, oggetti ed eventi collocati sulla mappa visibili e modificabili nelle liste della loro stanza
 - Campi liberi dei punti inclusi nei documenti esportati
+
+**Mac:** scarica `Dedalo-macOS.zip`. **Windows:** scarica `Dedalo-Windows.exe`.
+Al primo avvio serve una conferma: vedi le [istruzioni di installazione](https://github.com/AleksAttanasio/Dedalo/blob/main/docs/installazione.md).
 
 ## 1.0.0
 
