@@ -1,6 +1,6 @@
 // Collegamento minimo a una pagina Chromium (Chrome o WebView2) avviata con --remote-debugging-port.
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
-export async function until(what, f, ms = 60000) {
+export async function until(what, f, ms = 30000) {
   const end = Date.now() + ms; let last;
   while (Date.now() < end) { try { const v = await f(); if (v) return v; } catch (e) { last = e; } await sleep(250); }
   throw new Error(`Tempo scaduto: ${what}${last ? ` (${last.message})` : ''}`);

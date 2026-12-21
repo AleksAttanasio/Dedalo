@@ -39,5 +39,18 @@ try {
   app = start(9335); running.push(app); page = await connect(9335, ORIGIN);
   assert.equal(await page.run('P().name'), 'Collaudo'); ok('mappe conservate al riavvio');
   assert.deepEqual(page.errors, []); page.close(); await quit(app); ok('nessun errore');
+} catch (e) {
+  // Che cosa vedeva l'utente al momento dell'errore
+  for (const p of running) console.log(`Dedalo ${p.pid}: codice di uscita ${p.exitCode}`);
+  try {
+    console.log(execFileSync('powershell', ['-NoProfile', '-Command', `
+      Get-Process Dedalo*, msedgewebview2 -ErrorAction SilentlyContinue | Format-Table Id, ProcessName, MainWindowTitle | Out-String
+      Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Select-Object -First 1 -ExpandProperty CommandLine
+      Get-WinEvent -FilterHashtable @{ LogName='Application'; ProviderName='.NET Runtime','Application Error' } -MaxEvents 3 -ErrorAction SilentlyContinue | Format-List Message | Out-String
+      Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+      $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object Drawing.Bitmap $r.Width, $r.Height
+      [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save('${out}\\errore.png')`], { encoding: 'utf8', timeout: 30000 }));
+  } catch (x) { console.log('Diagnosi non riuscita: ' + x.message); }
+  throw e;
 } finally { for (const p of running) if (p.exitCode === null) p.kill(); }
 process.exit(0);
