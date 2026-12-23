@@ -35,6 +35,7 @@ Anche `label` e `noLabel` sono facoltativi: `label` mostra il nome dell'oggetto 
 | `stair` | `kind`, `w`, estremi `a` e `b` con `level`, `x`, `y` |
 | `marker` | `kind`, `x`, `y` |
 | `text` | `x`, `y`, `size`; il testo è `name` |
+| `block` | `kind` e gli stessi campi di `room` |
 
 Valori ammessi:
 
@@ -43,11 +44,14 @@ Valori ammessi:
 - `kind` delle scale: `stairs`, `ramp`, `spiral`, `ladder`, `lift`, `hatch`
 - `kind` delle zone (`area`): `water`, `grass`, `sand`, `mud`, `rock`, `ice`, `lava`, `hazard`, `zone`
 - `kind` dei tracciati (`path`): `road`, `trail`, `stream`, `rail`, `fence`, `route`, `line`
-- `kind` dei punti: `enemy`, `boss`, `item`, `key`, `checkpoint`, `poi`, `interact`, `npc`, `trap`, `start`, `exit`, `note`
+- `kind` dei punti: `enemy`, `boss`, `item`, `key`, `checkpoint`, `poi`, `interact`, `npc`, `trap`, `start`, `exit`, `note`, `spawnEnemy`, `spawnItem`
+- `kind` dei blocchi (`block`): `wall`, `rock`, `crate`, `pit`, `spikes`
 
 Per finestre e buchi `sill` è la distanza da terra e `tall` l'altezza, in metri; `pass` indica se ci si può passare. Sono facoltativi: senza, una finestra sta a 1 m da terra, è alta 1,2 m e non è attraversabile; un buco parte da terra, è alto 1,8 m ed è attraversabile.
 
-Le versioni che non conoscono `area` e `path` scartano questi oggetti all'apertura.
+I punti `spawnEnemy` e `spawnItem` hanno `spawn`: `chance` (da 0 a 100), `min`, `max` e `list`, con `name`, `weight` e, facoltativo, `asset`.
+
+Le versioni che non conoscono `area`, `path` o `block` scartano questi oggetti all'apertura.
 
 ## Annotazioni
 
@@ -56,6 +60,22 @@ Le versioni che non conoscono `area` e `path` scartano questi oggetti all'apertu
 L'asset di un nemico è il campo facoltativo `asset`, scritto come `@tag`: nelle voci di `enemies` e, per i punti `enemy` e `boss`, direttamente in `ann`.
 
 Nei testi gli asset compaiono come `@tag`. In livelli e oggetti il campo `assets` ripete i nomi completi degli asset citati: serve a chi legge il file e viene ricalcolato all'apertura.
+
+## Progetti
+
+Un progetto con più mappe, o procedurale, ha `format: "dedalo-project"`:
+
+| Campo | Contenuto |
+| --- | --- |
+| `mode` | `open` o `proc` |
+| `name`, `desc` | Nome e note |
+| `maps` | Mappe complete, nel formato descritto sopra |
+| `graph` | `nodes` (`id`, `x`, `y`, con `map` oppure `cls`, `min`, `max`, `start`) e `links` (`a`, `b`, `kind` `both` o `one`, `name`, `chance`, `from`, `to`) |
+| `cell` | Misura di una casella, `w` e `h` |
+| `rooms`, `levels` | Classi di stanza e di livello: `id`, `name`, `parent`, `desc` e i soli parametri propri; gli altri vengono dalla classe `parent` |
+| `sets` | Set generati: `name`, `seed`, `nodes`, `links` |
+
+Le mappe di un progetto procedurale hanno anche `role` (`room` o `level`), `cls`, `layout` (`grid` o `free`) e, se generate, `origin: "gen"`, `seed` e `set`. Anche le stanze disegnate possono avere `cls`.
 
 ## Esempio
 

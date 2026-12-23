@@ -9,12 +9,15 @@ L'editor è una pagina HTML con CSS e JavaScript, senza dipendenze né passaggi 
 | `js/core.js` | Modello dati, geometria, cataloghi, mappa di esempio |
 | `js/render.js` | Disegno su canvas, pianta e vista esplosa |
 | `js/export.js` | PNG, Markdown e ZIP |
+| `js/world.js` | Progetti: classi, ereditarietà, grafo, template, controllo dei file |
+| `js/gen.js` | Generazione di stanze, livelli e set |
 | `js/app.js` | Stato, strumenti, pannelli, tastiera |
+| `js/hub.js` | Scelta iniziale, grafo, classi, galleria |
 | `macos/` | App Mac in Swift con WKWebView |
 | `windows/` | App Windows in C# con WebView2 |
-| `test/` | Prove delle traduzioni, dell'importazione da Unreal, delle aperture nei muri, del terreno e dei corridoi, collaudo dell'app Windows e immagini della documentazione |
+| `test/` | Prove delle traduzioni, dell'importazione da Unreal, delle aperture nei muri, del terreno, dei corridoi e della generazione, collaudo dell'app Windows e immagini della documentazione |
 
-I cinque file JavaScript condividono lo stesso spazio dei nomi e vanno caricati nell'ordine della tabella.
+I file JavaScript condividono lo stesso spazio dei nomi e vanno caricati nell'ordine della tabella.
 
 ## Provare nel browser
 
@@ -24,15 +27,15 @@ python3 -m http.server 4173
 
 Poi apri <http://localhost:4173>. Le mappe salvate nel browser sono separate da quelle delle app.
 
-Le prove su lingua, asset, aperture nei muri, annotazioni, terreno e corridoi richiedono solo Node:
+Le prove su lingua, asset, aperture nei muri, annotazioni, terreno, corridoi e generazione richiedono solo Node:
 
 ```bash
-node test/lingua.mjs && node test/asset.mjs && node test/aperture.mjs && node test/terreno.mjs && node test/corridoi.mjs
+node test/lingua.mjs && node test/asset.mjs && node test/aperture.mjs && node test/terreno.mjs && node test/corridoi.mjs && node test/generazione.mjs
 ```
 
 ## Testi e traduzioni
 
-I testi si scrivono in italiano, dentro ``tr`…` ``, e il dizionario inglese è in `js/i18n.js`. `test/lingua.mjs` segnala i testi senza traduzione e quelli non più usati. Per aggiungere una lingua servono una voce in `LANGS` e il suo dizionario in `DICT`. Menu e avvisi delle app sono tradotti in `macos/main.swift` e `windows/Program.cs`.
+I testi si scrivono in italiano, dentro ``tr`…` ``, oppure ``tw`…` `` quando “Livello” indica un livello di gioco: nei progetti procedurali `tr` lo trasforma in “Piano”. La chiave è il testo italiano e il dizionario inglese è in `js/i18n.js`. `test/lingua.mjs` segnala i testi senza traduzione e quelli non più usati. Per aggiungere una lingua servono una voce in `LANGS` e il suo dizionario in `DICT`. Menu e avvisi delle app sono tradotti in `macos/main.swift` e `windows/Program.cs`.
 
 ## Compilare
 
