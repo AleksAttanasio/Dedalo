@@ -1,44 +1,79 @@
-# Dedalo
+<h1 align="center">
+  <img src="docs/immagini/icona.png" width="96" height="96" alt=""><br>
+  Dedalo
+</h1>
 
-Editor di mappe a più livelli per il level design: disegna stanze, corridoi e scale, annota nemici, oggetti ed eventi, poi esporta immagini e documenti pronti per il team. Oppure definisci classi di stanze e di livelli e genera interi set di mappe procedurali.
+<p align="center">
+  <strong>A multi-level map editor for level design, on Mac and Windows.</strong><br>
+  Draw your maps by hand, or generate whole sets of procedural levels.
+</p>
 
-## Scarica
+<p align="center">
+  <a href="https://github.com/AleksAttanasio/Dedalo/releases/latest"><img src="https://img.shields.io/github/v/release/AleksAttanasio/Dedalo?style=flat-square&label=latest&labelColor=18181a&color=7a44f0" alt="Latest version"></a>
+  <img src="https://img.shields.io/badge/macOS%2013+-2b2b2f?style=flat-square&logo=apple&logoColor=b79bff" alt="macOS 13 or later">
+  <img src="https://img.shields.io/badge/Windows%2010%2F11-2b2b2f?style=flat-square" alt="Windows 10 and 11">
+</p>
 
-| Sistema | Download | Requisiti |
-| --- | --- | --- |
-| **Mac** | [**Dedalo-macOS.zip**](https://github.com/AleksAttanasio/Dedalo/releases/latest/download/Dedalo-macOS.zip) | macOS 13 o successivo, Apple Silicon o Intel |
-| **Windows** | [**Dedalo-Windows.exe**](https://github.com/AleksAttanasio/Dedalo/releases/latest/download/Dedalo-Windows.exe) | Windows 10 o 11 a 64 bit |
+<p align="center">
+  <img src="docs/immagini/en/esploso.png" width="820" alt="Exploded view of a three-level map: chapel, crypt and caves">
+</p>
 
-I link portano sempre all'ultima versione. Le precedenti, con le novità di ciascuna, sono nella [pagina delle release](https://github.com/AleksAttanasio/Dedalo/releases).
+Draw rooms, corridors and stairs, annotate enemies, items and events, then export images and documents ready for your
+team. Or define classes of rooms and levels, and generate entire sets of procedural maps.
 
-Al primo avvio il sistema chiede una conferma, perché l'app non è firmata con un certificato a pagamento: vedi [come aprirla su Mac e Windows](docs/installazione.md).
+- 🗺️ **Open world or procedural**: pick the project type when you start. A project can hold several maps, connected in a node graph.
+- 🎲 **Procedural generation**: grid or free-form levels, from room and level classes with inheritance, neighbor rules, probabilities and spawn points. The same seed always gives the same result.
+- 🖼️ **Gallery**: open and edit rooms and levels, grouped by class, level, size, origin or exits.
+- ✏️ **Drawing on a grid**: rooms in eleven shapes, as polygons or freehand, plus corridors, inner walls, doors, windows, wall openings and text.
+- 🌿 **Terrain**: water, vegetation, lava and other areas, roads, paths and streams, drawn with shapes or freehand.
+- 🪜 **Connected levels**: stairs, ramps, elevators and trapdoors join the floors. The exploded view shows them all together.
+- 📝 **Annotations**: setting, description, enemies, items, events and custom fields for every room, plus notes anywhere on the map.
+- 📍 **Map markers**: enemies, bosses, keys, checkpoints, traps, NPCs, start and exit.
+- 📦 **Game assets**: a library of full asset names to mention in any text with `@` and assign to enemies, importable from Unreal Engine.
+- 📤 **Export**: a ZIP package with PNG images, Markdown notes and a map file you can reopen, including the project's classes, rules, spawn points and graph.
 
-![Pianta di un livello, con stanze, punti e annotazioni](docs/immagini/pianta.png)
+The interface is in English by default, and also available in Italian from **Settings**. Dedalo works offline, and your maps stay on your computer.
 
-![Scelta iniziale tra open world e procedurale](docs/immagini/inizio.png)
+## Download
 
-## Cosa fa
+<p align="center">
+  <a href="https://github.com/AleksAttanasio/Dedalo/releases/latest"><img src="docs/immagini/pulsanti/download.svg" alt="Download Dedalo: latest release, for Mac and Windows"></a>
+</p>
 
-- **Open world o procedurale:** all'apertura scegli il tipo di progetto. Ogni progetto può contenere più mappe, collegate in un grafo a nodi.
-- **Generazione procedurale:** livelli a caselle o liberi, da classi di stanze e livelli con ereditarietà, regole di vicinato, probabilità e spawn point. Tutto in locale: lo stesso seme dà sempre lo stesso risultato.
-- **Galleria:** stanze e livelli da aprire, modificare e raggruppare per classe, livello, dimensioni, origine e uscite.
-- **Disegno su griglia:** stanze in undici forme, a poligono o a mano libera, corridoi, muri interni, porte, finestre, buchi nei muri e testi.
-- **Terreno:** acqua, vegetazione, lava e altre zone, strade, sentieri e corsi d'acqua, con forme o a mano libera.
-- **Più livelli collegati:** scale, rampe, ascensori e botole uniscono i piani. La vista esplosa li mostra tutti insieme.
-- **Annotazioni:** ambientazione, descrizione, nemici, oggetti, eventi e campi liberi per ogni stanza, più note in qualsiasi punto della mappa.
-- **Punti sulla mappa:** nemici, boss, chiavi, checkpoint, trappole, PNG, inizio e uscita.
-- **Asset di gioco:** una libreria di nomi completi, da richiamare nei testi con `@` e assegnare ai nemici, importabile da Unreal Engine.
-- **Esportazione:** un pacchetto ZIP con immagini PNG, annotazioni in Markdown e la mappa riapribile, con classi, regole, spawn point e grafo del progetto.
+<p align="center">
+  <a href="https://github.com/AleksAttanasio/Dedalo/releases/latest/download/Dedalo-macOS.zip"><img src="docs/immagini/pulsanti/macos.svg" alt="Download for macOS 13 or later, Apple Silicon and Intel"></a>
+  <a href="https://github.com/AleksAttanasio/Dedalo/releases/latest/download/Dedalo-Windows.exe"><img src="docs/immagini/pulsanti/windows.svg" alt="Download for Windows 10 and 11, 64-bit"></a>
+</p>
 
-![Vista esplosa di una mappa a tre livelli](docs/immagini/esploso.png)
+<p align="center"><sub>
+  The app isn't signed with a paid certificate, so your system asks for confirmation the first time you open it.<br>
+  <strong>Mac</strong>: System Settings → Privacy &amp; Security → <em>Open Anyway</em>. <strong>Windows</strong>: <em>More info</em> → <em>Run anyway</em>.<br>
+  Earlier versions are on the <a href="https://github.com/AleksAttanasio/Dedalo/releases">releases page</a>.
+</sub></p>
 
-L'interfaccia è in italiano e in inglese. L'app funziona senza connessione e le mappe restano sul tuo computer.
+## Gallery
 
-## Documentazione
+| | |
+|---|---|
+| ![Start screen, with the choice between open world and procedural](docs/immagini/en/inizio.png) | ![Floor plan of a level, with rooms, markers and annotations](docs/immagini/en/pianta.png) |
+| ![Graph of a generated set of levels](docs/immagini/en/grafo.png) | ![Editor for level and room classes, with a generated example](docs/immagini/en/classi.png) |
+| ![Gallery of generated rooms, grouped by class](docs/immagini/en/galleria.png) | ![Export window, with a preview of the exploded view](docs/immagini/en/esporta.png) |
 
-- [Installazione](docs/installazione.md): primo avvio, aggiornamento, dove sono le mappe
-- [Guida all'uso](docs/guida.md): strumenti, livelli, annotazioni, esportazione
-- [Scorciatoie](docs/scorciatoie.md): tastiera e mouse, su Mac e Windows
-- [Formato dei file](docs/formato-file.md): struttura di `.dedalo.json`
-- [Sviluppo](docs/sviluppo.md): codice, compilazione, nuove release
-- [Novità](CHANGELOG.md)
+## Documentation
+
+<p align="center">
+  <a href="docs/installazione.md"><img src="docs/immagini/pulsanti/install.svg" alt="Installation"></a>
+  <a href="docs/guida.md"><img src="docs/immagini/pulsanti/guide.svg" alt="User guide"></a>
+  <br>
+  <a href="docs/scorciatoie.md"><img src="docs/immagini/pulsanti/shortcuts.svg" alt="Shortcuts"></a>
+  <a href="docs/formato-file.md"><img src="docs/immagini/pulsanti/file-format.svg" alt="File format"></a>
+  <br>
+  <a href="docs/sviluppo.md"><img src="docs/immagini/pulsanti/development.svg" alt="Development"></a>
+  <a href="CHANGELOG.md"><img src="docs/immagini/pulsanti/changelog.svg" alt="Changelog"></a>
+</p>
+
+<p align="center"><sub>The documentation is currently in Italian only.</sub></p>
+
+## Author
+
+**Aleks Attanasio** · [@AleksAttanasio](https://github.com/AleksAttanasio)

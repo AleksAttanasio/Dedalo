@@ -39,8 +39,9 @@ for (const lang of run('return Object.keys(DICT)')) {
 }
 
 assert.equal(run(`setLang('auto'); return LANG`), 'en'); ok('lingua del sistema non disponibile: inglese');
-const first = saved => { const m = new Map(Object.entries(saved)), c = createContext({ navigator: { language: 'en-US' }, localStorage: { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) } }); runInContext(read('js/i18n.js'), c); return [runInContext('LANG', c), m.get('dedalo.lang')]; };
-assert.deepEqual([first({}), first({ 'dedalo.v1.index': '[]' }), first({ 'dedalo.v1.index': '[]', 'dedalo.lang': 'auto' })], [['en', 'auto'], ['it', 'it'], ['en', 'auto']]); ok('chi usava già Dedalo resta in italiano');
+const first = (saved, language = 'it-IT') => { const m = new Map(Object.entries(saved)), c = createContext({ navigator: { language }, localStorage: { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) } }); runInContext(read('js/i18n.js'), c); return [runInContext('LANG', c), m.get('dedalo.language')]; };
+assert.deepEqual([first({}), first({ 'dedalo.v1.index': '[]', 'dedalo.lang': 'it' })], [['en', undefined], ['en', undefined]]); ok('senza una scelta la lingua è l’inglese, anche con il sistema in italiano');
+assert.deepEqual([first({ 'dedalo.language': 'it' }, 'en-US'), first({ 'dedalo.language': 'auto' })], [['it', 'it'], ['it', 'auto']]); ok('la lingua scelta resta al riavvio');
 assert.deepEqual(run(`setLang('en'); return [MARKERS.npc.label, DOORS.locked, typeName({ type: 'wall' }), num(1.5), newProject('x').levels[0].name]`), ['NPC', 'Locked door', 'Wall', '1.5', 'Ground floor']);
 assert.deepEqual(run(`setLang('it'); return [MARKERS.npc.label, DOORS.locked, typeName({ type: 'wall' }), num(1.5), newProject('x').levels[0].name]`), ['PNG', 'Porta chiusa a chiave', 'Muro', '1,5', 'Piano terra']); ok('cataloghi e numeri seguono la lingua');
 const md = lang => run(`setLang('${lang}'); geo.clear(); const p = demoProject(); ensureSeq(p); return buildMarkdown(p, p.levels.map(l => l.id), {})`);

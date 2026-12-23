@@ -18,8 +18,8 @@ namespace Dedalo
         /// Mappe salvate, componenti di WebView2 e posizione della finestra.
         public static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dedalo");
 
-        /// Lingua degli avvisi: quella del sistema finché l'editor non comunica la propria.
-        public static string Lang = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "it" ? "it" : "en";
+        /// Lingua degli avvisi: inglese finché l'editor non comunica la propria.
+        public static string Lang = "en";
         public static string Tr(string it, string en) => Lang == "it" ? it : en;
 
         public static byte[] Resource(string name)

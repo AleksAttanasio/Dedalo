@@ -4,7 +4,7 @@ import { createContext, runInContext } from 'node:vm';
 import assert from 'node:assert/strict';
 
 const ctx = createContext({ navigator: { platform: 'MacIntel' }, TextEncoder, console });
-for (const f of ['i18n', 'core', 'render', 'export']) runInContext(readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), ctx);
+for (const f of ['i18n', 'core', 'render', 'export']) runInContext(readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), ctx); runInContext("setLang('it')", ctx); // le attese sono in italiano
 /* Due stanze affiancate con il muro in comune a x = 4; d è l'apertura su quel muro. */
 const run = (code, d = {}) => {
   ctx.d = d; return JSON.parse(runInContext(`JSON.stringify((() => { geo.clear(); const p = newProject('x'), l = p.levels[0].id, add = o => { const e = { id: 'e' + p.els.length, level: l, color: null, rot: 0, name: o.type, ann: newAnn(), ...o }; p.els.push(e); return e; };

@@ -63,6 +63,8 @@ Per rigenerare le immagini della documentazione serve Chrome:
 node test/screenshot.mjs
 ```
 
+Le immagini in italiano vanno in `docs/immagini`, quelle in inglese del README in `docs/immagini/en`. Per una sola lingua aggiungi `it` o `en` al comando. I pulsanti del README sono gli SVG in `docs/immagini/pulsanti`, con i colori di `css/style.css`.
+
 L'icona è disegnata da `macos/icon.swift`: `build.sh` la genera per Mac, mentre quella per Windows va rigenerata a mano se il disegno cambia:
 
 ```bash

@@ -215,4 +215,4 @@ Prima di esportare scegli livelli, tema (Scuro, Blueprint o Carta), risoluzione 
 
 ## Cambiare lingua
 
-In **Impostazioni**, in basso a sinistra, scegli tra italiano e inglese. **Automatica** segue la lingua del sistema, e usa l'inglese se non è tra quelle disponibili. Cambiano l'interfaccia, i nomi proposti per i nuovi oggetti e i documenti esportati. I nomi e i testi già scritti nelle mappe restano come sono.
+Dedalo parte in inglese. Per passare all'italiano apri **Settings** (Impostazioni), in basso a sinistra, e cambia **Language**. **Automatica** segue la lingua del sistema, e usa l'inglese se non è tra quelle disponibili. Cambiano l'interfaccia, i nomi proposti per i nuovi oggetti e i documenti esportati. I nomi e i testi già scritti nelle mappe restano come sono.

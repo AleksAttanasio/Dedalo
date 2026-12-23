@@ -4,7 +4,7 @@ import { createContext, runInContext } from 'node:vm';
 import assert from 'node:assert/strict';
 
 const ctx = createContext({ navigator: { platform: 'MacIntel', language: 'it' }, TextEncoder, console }), ok = s => console.log('OK  ' + s);
-for (const f of ['i18n', 'core', 'world', 'gen', 'render', 'export']) runInContext(readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), ctx);
+for (const f of ['i18n', 'core', 'world', 'gen', 'render', 'export']) runInContext(readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), ctx); runInContext("setLang('it')", ctx); // le attese sono in italiano
 const run = code => JSON.parse(runInContext(`JSON.stringify((() => { ${code} })()) ?? 'null'`, ctx));
 
 /* Il contenuto di una mappa, senza gli identificativi casuali. */
