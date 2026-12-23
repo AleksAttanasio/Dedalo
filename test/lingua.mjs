@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 
 const read = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), ok = s => console.log('OK  ' + s);
 const ctx = createContext({ navigator: { platform: 'MacIntel', language: 'fr-FR' }, TextEncoder, console });
-for (const f of ['i18n', 'core', 'render', 'export']) runInContext(read(`js/${f}.js`), ctx);
+for (const f of ['i18n', 'core', 'render', 'export', 'world', 'gen']) runInContext(read(`js/${f}.js`), ctx);
 const run = code => JSON.parse(runInContext(`JSON.stringify((() => { ${code} })()) ?? 'null'`, ctx));
 
-/* Chiavi usate: tr`…` (anche annidati) e tr('…') nel codice, cataloghi, testi fissi della pagina. */
+/* Chiavi usate: tr`…` e tw`…` (anche annidati) e tr('…') nel codice, cataloghi, testi fissi della pagina. */
 function tagged(src) {
   const out = [];
   const skip = i => { const q = src[i++]; while (src[i] !== q) i += src[i] === '\\' ? 2 : 1; return i + 1; };
@@ -20,14 +20,14 @@ function tagged(src) {
       else s += src[i++];
     } return [s, i + 1];
   };
-  const open = i => { const tag = /\btr$/.test(src.slice(Math.max(0, i - 3), i)), [s, end] = template(i + 1); if (tag) out.push(s.replace(/\\n/g, '\n').replace(/\\(.)/g, '$1')); return end; };
-  for (const m of src.matchAll(/\btr`/g)) open(m.index + 2);
+  const open = i => { const tag = /\bt[rw]$/.test(src.slice(Math.max(0, i - 3), i)), [s, end] = template(i + 1); if (tag) out.push(s.replace(/\\n/g, '\n').replace(/\\(.)/g, '$1')); return end; };
+  for (const m of src.matchAll(/\bt[rw]`/g)) open(m.index + 2);
   return [...out, ...[...src.matchAll(/\btr\('([^']+)'\)/g)].map(m => m[1])];
 }
-const used = new Set(['core', 'render', 'export', 'app'].flatMap(f => tagged(read(`js/${f}.js`)))), html = read('index.html').split('<body>')[1];
+const used = new Set(['core', 'render', 'export', 'world', 'gen', 'app', 'hub'].flatMap(f => tagged(read(`js/${f}.js`)))), html = read('index.html').split('<body>')[1];
 for (const m of html.matchAll(/(?:title|aria-label|placeholder)="([^"]+)"|>([^<>\n]*[a-zà-ù]{2}[^<>\n]*)</gi)) used.add(m[1] || m[2]);
 for (const m of read('js/app.js').match(/const TOOLS = .*/)[0].matchAll(/\['\w+', '\w+', '([^']+)'/g)) used.add(m[1]);
-runInContext(`setLang('it')`, ctx); for (const s of run(`return [...[SHAPES, MARKERS, STAIRS, AREAS, PATHS, THEMES].flatMap(C => Object.values(C).flatMap(o => [o.label, o.plural])), ...Object.values(DOORS), ...Object.values(TYPES), ...Object.values(KEYNAMES), ...SETTINGS_LIST].filter(Boolean)`)) used.add(s);
+runInContext(`setLang('it')`, ctx); for (const s of run(`return [...[SHAPES, MARKERS, STAIRS, AREAS, PATHS, THEMES].flatMap(C => Object.values(C).flatMap(o => [o.label, o.plural])), ...Object.values(DOORS), ...Object.values(TYPES), ...Object.values(PLACES), ...Object.values(LAYOUTS), ...Object.values(PARAM_LABELS), ...Object.values(BLOCKS).map(b => b.label), ...Object.values(TEMPLATES).flatMap(t => [t.label, t.text]), ...Object.values(KEYNAMES), ...SETTINGS_LIST].filter(Boolean)`)) used.add(s);
 used.delete('Ctrl'); used.delete('Alt'); assert.ok(used.size > 450, `solo ${used.size} testi trovati`);
 
 for (const lang of run('return Object.keys(DICT)')) {

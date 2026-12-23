@@ -14,6 +14,7 @@ Nell'app le trovi in **Scorciatoie**, in basso a sinistra, o premendo `?`.
 | `C` | Corridoio | `A` | Asset di gioco |
 | `O` | Finestra o buco nel muro | `I` | Annotazione |
 | `Z` | Zona di terreno | `L` | Strada o tracciato |
+| `B` | Blocco a caselle | | |
 
 ## Modifica
 
@@ -34,6 +35,8 @@ Nell'app le trovi in **Scorciatoie**, in basso a sinistra, o premendo `?`.
 | Impostazioni | `⌘,` | `Ctrl+,` |
 
 Sulle tastiere Windows italiane `[` e `]` richiedono AltGr e la scorciatoia non funziona: usa il menu del tasto destro.
+
+Nel grafo, nelle classi e nella galleria Annulla e Ripeti agiscono sul progetto. Nel grafo le frecce spostano il nodo attivo e `Invio` lo apre.
 
 ## Mentre disegni
 

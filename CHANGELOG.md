@@ -2,6 +2,13 @@
 
 ## Prossima versione
 
+- Scelta iniziale all'apertura: progetto open world o procedurale, da zero o da un template
+- Più mappe nello stesso progetto, collegate in un grafo a nodi
+- Modalità procedurale: classi di stanze e di livelli con ereditarietà, regole per livello, livelli a caselle o liberi, generazione di set completi con seme
+- Galleria di stanze e livelli, da raggruppare per classe, livello, dimensioni, origine e uscite
+- Spawn point per nemici e oggetti, con più voci possibili, peso e probabilità
+- Blocchi a caselle con il nuovo strumento `B`: muro, roccia, cassa, fossa, spine
+- Esportazione dell'intero progetto, con classi, regole, spawn point e grafi nelle annotazioni
 - Interfaccia in italiano e in inglese: la lingua si sceglie in **Impostazioni** (`⌘,`) e vale anche per i documenti esportati
 - Nuova icona: il labirinto diventa una D, con i muri in 3D
 - Asset di gioco gestibili in gruppo: filtri, selezione multipla, eliminazione e sostituzione del testo in nomi e tag

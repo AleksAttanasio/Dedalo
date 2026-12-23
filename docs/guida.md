@@ -1,6 +1,13 @@
 # Guida all'uso
 
-Al primo avvio si apre una mappa di esempio, *Cripta di San Vito*. Per iniziarne una vuota premi **+** accanto alle schede.
+All'apertura scegli che progetto creare:
+
+- **Open world:** disegni le mappe a mano. Un progetto può contenerne più di una, ciascuna con i suoi piani.
+- **Procedurale:** definisci classi di stanze e di livelli, le colleghi in un grafo e generi i livelli. Parti da zero o da un template.
+
+Sotto trovi i progetti recenti, **Apri file** e la mappa di esempio, *Cripta di San Vito*. `Esc` torna al progetto su cui stavi lavorando. La stessa schermata si apre con **+** accanto alle schede.
+
+![Scelta iniziale](immagini/inizio.png)
 
 ## La finestra
 
@@ -8,7 +15,9 @@ Al primo avvio si apre una mappa di esempio, *Cripta di San Vito*. Per iniziarne
 - **Al centro** c'è l'area di disegno, con gli strumenti sul bordo.
 - **A destra** ci sono le proprietà di ciò che è selezionato. Senza selezione mostra quelle della mappa e del livello attivo.
 
-Il logo in alto a sinistra apre il menu delle mappe: nuova, apri, salva, esporta, elimina. Chiudere una scheda non elimina la mappa: la ritrovi in questo menu.
+In alto a destra passi da una vista all'altra: **Grafo** e **Mappa** nei progetti open world; **Grafo**, **Classi**, **Galleria** ed **Editor** in quelli procedurali.
+
+Il logo in alto a sinistra apre il menu del progetto: nuovo, apri, salva, esporta, elimina. Ogni scheda è un progetto. Chiuderla non lo elimina: lo ritrovi in questo menu.
 
 ## Disegnare
 
@@ -21,6 +30,7 @@ Il logo in alto a sinistra apre il menu delle mappe: nuova, apri, salva, esporta
 | **Porta** | Clic su un muro: la porta si aggancia e ne segue la direzione |
 | **Finestra o buco nel muro** | Scegli tipo e larghezza, poi clic su un muro |
 | **Scala tra livelli** | Scegli tipo e destinazione, poi trascina dall'inizio alla fine |
+| **Blocco a caselle** | Scegli il tipo, poi trascina per riempire le caselle; un clic su un blocco lo toglie |
 | **Zona di terreno** | Scegli il tipo, poi traccia il contorno a mano libera, a poligono o con una forma |
 | **Strada o tracciato** | Scegli il tipo e la larghezza, poi traccia a mano libera o a tratti |
 | **Punto** | Scegli il tipo e fai clic sulla mappa |
@@ -78,6 +88,69 @@ I nomi compaiono anche nella vista esplosa e nelle immagini esportate. I nomi de
 
 Il pulsante **Esploso** mostra i livelli uno sopra l'altro. Trascina per ruotare; con i cursori in basso regoli la distanza tra i livelli e l'altezza dei muri. Un doppio clic torna alla pianta del livello scelto.
 
+## Collegare più mappe
+
+Nel **Grafo** di un progetto open world ogni nodo è una mappa intera. **Aggiungi mappa** ne crea una nuova o ne copia una da un altro progetto.
+
+- Trascina il punto sul bordo destro di un nodo verso un altro per collegarli.
+- Seleziona un collegamento per dargli un nome, renderlo di sola andata e indicare la porta o il punto di ciascuna mappa da cui si passa.
+- Doppio clic su un nodo apre la mappa. **Disponi** riordina il grafo.
+
+Nella mappa, senza selezione, a destra trovi i suoi collegamenti.
+
+## Progetti procedurali
+
+In un progetto procedurale **Livello** indica il livello di gioco. I piani di una singola mappa si chiamano **Piani**.
+
+### Classi
+
+![Classi di stanza e di livello](immagini/classi.png)
+
+La vista **Classi** elenca le classi di livello e di stanza. Una sottoclasse eredita tutti i valori della classe da cui deriva e cambia solo quelli che modifichi: sono evidenziati in viola e la freccia accanto li riporta al valore ereditato. A destra un esempio si aggiorna a ogni modifica.
+
+Una **classe di stanza** definisce posizione nel livello, stanze vicine ammesse, uscite, porte, ingombro, forme e misure, ostacoli, nemici e oggetti. **Uso delle stanze disegnate** stabilisce quanto spesso il generatore usa una stanza della galleria invece di crearne una.
+
+Una **classe di livello** definisce disposizione, numero minimo e massimo di stanze, ramificazione, percorsi ad anello e oggetti del livello. In **Stanze del livello** elenchi le classi ammesse:
+
+| Campo | Significato |
+| --- | --- |
+| **Presenza %** | Probabilità che la classe sia usata in un livello |
+| **Peso** | Quanto spesso viene scelta rispetto alle altre |
+| **Minimo**, **Massimo** | Quante stanze di quella classe |
+
+La freccia accanto al nome apre ciò che vale solo in quel livello: posizione, vicini, uscite massime, moltiplicatore dei nemici. Da qui puoi anche creare una nuova classe di stanza o aprire quella esistente.
+
+### Disposizione
+
+- **A caselle:** le stanze occupano una o più caselle uguali e si collegano con porte sui lati comuni. La misura della casella si imposta in **Classi**, in basso a sinistra.
+- **Libero:** stanze di forme e misure diverse, unite da corridoi, con muri e ostacoli in qualsiasi punto.
+
+### Galleria
+
+![Galleria delle stanze](immagini/galleria.png)
+
+Tre schede: **Stanze** (disegnate o generate, usate dal generatore), **Stanze nei livelli** e **Livelli**. Puoi cercare, filtrare per classe e raggruppare per classe, livello, dimensioni, origine o uscite. Doppio clic apre l'editor; con la selezione multipla assegni una classe, duplichi o elimini.
+
+**Disegna una stanza** ne apre una vuota della misura giusta. Le frecce viola indicano dove può collegarsi; se metti delle porte sul contorno, il generatore usa solo quelle. **Salva in galleria**, nel pannello di una stanza di un livello, la rende riutilizzabile.
+
+### Spawn point
+
+Con lo strumento **Punto** scegli **Spawn nemici** o **Spawn oggetti**. A destra imposti probabilità, quantità e l'elenco delle voci possibili: a ogni spawn ne viene estratta una in base al peso. Ogni nemico può avere il suo asset.
+
+### Generare i livelli
+
+![Grafo di un set generato](immagini/grafo.png)
+
+1. Nel **Grafo** aggiungi un nodo per ogni classe di livello, o una **mappa unica** disegnata a mano. Un nodo può valere più livelli di fila.
+2. Collega i nodi. Un collegamento può avere una probabilità: a volte ci sarà, a volte no.
+3. Premi **Genera set di livelli**.
+
+Il set compare nel menu in alto a sinistra e i suoi livelli nella galleria: puoi aprirli e modificarli come qualsiasi mappa. Lo stesso **seme**, con le stesse classi e le stesse stanze in galleria, produce sempre lo stesso set.
+
+Con **Estrai subito nemici e oggetti** il livello contiene già il risultato; senza, conserva gli spawn point con le loro probabilità. Se una regola non si può rispettare, un avviso dice quale.
+
+La generazione avviene sul computer, senza connessione.
+
 ## Annotare
 
 Seleziona una stanza e compila il pannello a destra: ambiente, tag, descrizione, nemici, oggetti, eventi e campi liberi. Il segnaposto accanto a una voce la colloca sulla mappa.
@@ -122,7 +195,7 @@ Nel pannello a destra **Nome**, **Tipo**, **Asset** e dettagli valgono per tutti
 
 ## Salvare ed esportare
 
-Le mappe si salvano da sole. **Salva file** ne crea una copia `.dedalo.json`, che riapri con **Apri file** o trascinandola nell'area di disegno.
+I progetti si salvano da soli. **Salva file** ne crea una copia `.dedalo.json`, che riapri con **Apri file** o trascinandola nell'area di disegno.
 
 **Esporta** crea uno ZIP con questa struttura:
 
@@ -133,6 +206,8 @@ cripta-di-san-vito/
 ├── annotazioni.md                 tutte le annotazioni, con le immagini
 └── cripta-di-san-vito.dedalo.json la mappa, riapribile in Dedalo
 ```
+
+Per un progetto con più mappe, o procedurale, **Esporta tutto il progetto** aggiunge `progetto.md`, con le immagini dei grafi e una cartella per ogni mappa. Il documento elenca classi con i parametri propri ed ereditati, regole delle stanze, spawn point, nodi e collegamenti.
 
 Prima di esportare scegli livelli, tema (Scuro, Blueprint o Carta), risoluzione e contenuti. **Solo questa immagine** salva il PNG dell'anteprima.
 

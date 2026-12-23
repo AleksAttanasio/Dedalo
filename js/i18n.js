@@ -26,16 +26,15 @@ const DICT = { en: {
   'Piano terra': 'Ground floor', 'Piano {0}': 'Floor {0}', 'Sotterraneo {0}': 'Basement {0}', 'Livello': 'Level', 'Mappa {0}': 'Map {0}', 'Mappa importata': 'Imported map', 'Mappa senza nome': 'Untitled map', ' (importata)': ' (imported)', ' copia': ' copy', 'senza-nome': 'untitled',
 
   /* Struttura della pagina */
-  'Mappe e file': 'Maps and files', 'Mappe aperte': 'Open maps', 'Nuova mappa': 'New map', 'Livelli e oggetti': 'Levels and objects', 'Cerca': 'Search', 'Cerca stanze, punti, tag': 'Search rooms, markers, tags', 'Livelli': 'Levels', 'Aggiungi livello': 'Add level',
+  'Mappe e file': 'Maps and files', 'Nuova mappa': 'New map', 'Livelli e oggetti': 'Levels and objects', 'Cerca': 'Search', 'Cerca stanze, punti, tag': 'Search rooms, markers, tags', 'Livelli': 'Levels', 'Aggiungi livello': 'Add level',
   'Area di disegno della mappa': 'Map drawing area', 'Mostra o nascondi livelli': 'Show or hide levels', 'Annulla (⌘Z)': 'Undo (⌘Z)', 'Annulla': 'Undo', 'Ripeti (⇧⌘Z)': 'Redo (⇧⌘Z)', 'Ripeti': 'Redo', 'Vista': 'View', 'Pianta': 'Plan', 'Esploso': 'Exploded',
   'Zoom': 'Zoom', 'Esporta': 'Export', 'Mostra o nascondi proprietà': 'Show or hide properties', 'Strumenti': 'Tools', 'Trascina per ruotare, clic per cambiare vista': 'Drag to rotate, click to switch view',
   'Orientamento: clic per passare da pianta a vista esplosa': 'Orientation: click to switch between plan and exploded view', 'Proprietà': 'Properties', 'Asset': 'Assets',
 
   /* Mappe e avvisi */
-  'Il file non è una mappa di Dedalo.': 'This file is not a Dedalo map.', 'Spazio del browser esaurito: salva la mappa su file.': 'Browser storage is full: save the map to a file.', 'Eliminare la mappa?': 'Delete this map?',
-  '“{0}” verrà rimossa da questo browser. L\'operazione non si può annullare; i file già salvati o esportati restano.': '“{0}” will be removed from this browser. This cannot be undone; files you already saved or exported are kept.',
-  'Elimina mappa': 'Delete map', '“{0}” aperta.': '“{0}” opened.', 'Il file non è leggibile: serve un file .dedalo.json.': 'The file cannot be read: choose a .dedalo.json file.', 'File della mappa pronto.': 'Map file ready.',
-  'Questa mappa non è più disponibile nel browser.': 'This map is no longer available in the browser.', 'Chiudi': 'Close', 'Annulla|finestra': 'Cancel', 'Fine|finestra': 'Done',
+  'Il file non è una mappa di Dedalo.': 'This file is not a Dedalo map.', 'Spazio del browser esaurito: salva la mappa su file.': 'Browser storage is full: save the map to a file.',
+  '“{0}” aperta.': '“{0}” opened.', 'Il file non è leggibile: serve un file .dedalo.json.': 'The file cannot be read: choose a .dedalo.json file.', 'File della mappa pronto.': 'Map file ready.',
+  'Chiudi': 'Close', 'Annulla|finestra': 'Cancel', 'Fine|finestra': 'Done',
   '“{0}” era nascosto: ora è visibile.': '“{0}” was hidden: it is now visible.', '“{0}” è bloccato: sbloccalo per disegnare.': '“{0}” is locked: unlock it to draw.', 'I punti erano nascosti: ora sono visibili.': 'Markers were hidden: they are now visible.',
   'Creato il livello “{0}”.': 'Level “{0}” created.', 'Vai al livello': 'Go to level', 'Avvicinati a un muro per inserire la porta.': 'Move closer to a wall to place the door.', 'Avvicinati a un muro per aprire il buco.': 'Move closer to a wall to open the hole.',
   'Avvicinati a un muro per inserire la finestra.': 'Move closer to a wall to place the window.', 'Tieni premuto e traccia il percorso.': 'Hold and draw the path.', 'Tieni premuto e traccia il contorno della {0}.': 'Hold and draw the outline of the {0}.', 'zona': 'area', 'stanza': 'room',
@@ -54,7 +53,7 @@ const DICT = { en: {
   'Duplica livello': 'Duplicate level', 'Mostra solo questo': 'Show only this one', 'Aggiungi livello sopra': 'Add level above', 'Aggiungi livello sotto': 'Add level below', 'Sposta su': 'Move up', 'Sposta giù': 'Move down', 'Elimina livello': 'Delete level',
   'Griglia': 'Grid', 'Punti': 'Markers', 'Nomi di stanze e corridoi': 'Room and corridor names', 'Nomi di tutti gli oggetti': 'Names of all objects', 'Tracce degli altri livelli': 'Traces of other levels', 'Tema {0}': '{0} theme',
   'Ingrandisci': 'Zoom in', 'Riduci': 'Zoom out', 'Sopra “{0}”': 'Above “{0}”', 'Sotto “{0}”': 'Below “{0}”', 'Duplica “{0}”': 'Duplicate “{0}”', 'Livello attivo': 'Active level', 'Apri file…': 'Open file…', 'Salva file': 'Save file', 'Apri file': 'Open file',
-  'Esporta pacchetto…': 'Export package…', 'Apri la mappa di esempio': 'Open the sample map', 'Mappe chiuse': 'Closed maps', 'Elimina “{0}”…': 'Delete “{0}”…', 'Asset di gioco': 'Game assets', 'Scorciatoie': 'Shortcuts',
+  'Esporta pacchetto…': 'Export package…', 'Apri la mappa di esempio': 'Open the sample map', 'Elimina “{0}”…': 'Delete “{0}”…', 'Asset di gioco': 'Game assets', 'Scorciatoie': 'Shortcuts',
 
   /* Strumenti e opzioni */
   'Seleziona': 'Select', 'Sposta la vista': 'Pan the view', 'Stanza a poligono': 'Polygon room', 'Stanza a mano libera': 'Freehand room', 'Muro interno': 'Inner wall', 'Finestra o buco nel muro': 'Window or hole in the wall', 'Scala tra livelli': 'Stairs between levels',
@@ -130,7 +129,102 @@ const DICT = { en: {
   'Sala dei sarcofagi': 'Hall of sarcophagi', 'Quattro sarcofagi, uno è vuoto e nasconde una leva.': 'Four sarcophagi; one is empty and hides a lever.', 'Cavaliere caduto': 'Fallen knight', 'miniboss': 'miniboss', 'Leva del sarcofago': 'Sarcophagus lever', 'apre il passaggio segreto': 'opens the secret passage',
   'puzzle, combattimento': 'puzzle, combat', 'Cappella murata': 'Walled-up chapel', 'Reliquiario': 'Reliquary', 'raro': 'rare', 'Galleria': 'Gallery', 'Cunicolo': 'Tunnel', 'Leva': 'Lever', 'Lame a scatto': 'Spring blades', 'Lago sotterraneo': 'Underground lake',
   'Acqua bassa, rallenta il movimento. Eco costante.': 'Shallow water, slows movement. Constant echo.', 'Larva cieca': 'Blind larva', 'Tana': 'Den', 'Madre delle larve': 'Mother of larvae', 'boss finale': 'final boss', 'Fenditura': 'Fissure', 'Riva': 'Shore', 'Sbocco': 'Way out', 'Relitto': 'Wreck',
-  'Acqua bassa': 'Shallow water', 'Profonda 40 cm, rallenta il movimento.': '40 cm deep, slows movement.', 'Strada del sagrato': 'Churchyard road', 'Sentiero della riva': 'Shore trail', 'Scala dell’abside': 'Apse stairs', 'Pozzo': 'Well'
+  'Acqua bassa': 'Shallow water', 'Profonda 40 cm, rallenta il movimento.': '40 cm deep, slows movement.', 'Strada del sagrato': 'Churchyard road', 'Sentiero della riva': 'Shore trail', 'Scala dell’abside': 'Apse stairs', 'Pozzo': 'Well',
+
+  /* Progetti, grafo, classi e generazione */
+  'probabilità {0}%': 'probability {0}%', 'quantità {0}': 'quantity {0}', 'quantità da {0} a {1}': 'quantity {0} to {1}', 'possibili: {0}': 'possible: {0}', 'Classe': 'Class', 'Blocchi': 'Blocks', 'Origine': 'Origin',
+  'generata, seme {0}': 'generated, seed {0}', 'progetto.md': 'project.md', 'tutte': 'all', 'propria': 'own', 'ereditata da {0}': 'inherited from {0}', 'predefinita': 'default', 'Parametro': 'Parameter', 'Regole delle stanze': 'Room rules',
+  'Presenza': 'Presence', 'Peso': 'Weight', 'Minimo': 'Minimum', 'Massimo': 'Maximum', 'Nemici ×': 'Enemies ×', 'Sottoclassi': 'Subclasses', 'sì': 'yes', 'no': 'no', 'Nodo': 'Node', 'Partenza': 'Start', 'livello generato': 'generated level',
+  'mappa unica': 'unique map', 'classe di livello': 'level class', 'Da': 'From', 'A': 'To', 'Direzione': 'Direction', 'Probabilità': 'Probability', 'solo andata': 'one way', 'andata e ritorno': 'both ways', 'Progetto': 'Project',
+  'Progetto procedurale': 'Procedural project', 'Progetto open world': 'Open world project', 'mappe: {0}': 'maps: {0}', 'Mappa dei collegamenti': 'Connection map', 'Classi di livello': 'Level classes', 'Classi di stanza': 'Room classes',
+  'Stanze della galleria': 'Gallery rooms', 'Punti di spawn': 'Spawn points', 'generata': 'generated', 'disegnata': 'drawn', 'Seme {0}': 'Seed {0}', 'grafo.png': 'graph.png', 'galleria': 'gallery', 'mappe': 'maps',
+  'Il file non è una mappa o un progetto di Dedalo.': 'This file is not a Dedalo map or project.', 'Set': 'Set',
+
+  /* Contenuto dei template */
+  'Ragno': 'Spider', 'Larva': 'Larva', 'Teschio volante': 'Flying skull', 'Stanza comune': 'Common room', 'Moneta': 'Coin', 'Sala grande': 'Great hall', 'Sala delle spine': 'Spike hall', 'Tesoro': 'Treasure', 'Reliquia': 'Relic',
+  'Negozio': 'Shop', 'Merce': 'Goods', 'Stanza segreta': 'Secret room', 'Bomba': 'Bomb', 'Tana del boss': 'Boss lair', 'Guardiano': 'Guardian', 'Sotterraneo': 'Basement', 'Profondità|classe': 'Depths', 'Profondità': 'Depth',
+  'Cripta nascosta': 'Hidden crypt', 'Passaggio nascosto': 'Hidden passage', 'Quattro pilastri': 'Four pillars', 'Isola centrale': 'Central island', 'Corridoio di spine': 'Spike corridor', 'Altare del tesoro': 'Treasure altar',
+  'Reliquia maledetta': 'Cursed relic', 'Spettro': 'Specter', 'Sala della cripta': 'Crypt hall', 'Scala d’ingresso': 'Entrance stairs', 'Camera funeraria': 'Burial chamber', 'Cella murata': 'Walled-up cell', 'Catacombe': 'Catacombs',
+  'Fantasma': 'Ghost', 'Bambola': 'Doll', 'Stanza della casa': 'House room', 'Salone': 'Parlor', 'Disimpegno': 'Hallway', 'Coltello': 'Knife', 'Fiammiferi': 'Matches', 'Cucina abbandonata': 'Abandoned kitchen', 'Dispensa': 'Pantry',
+  'Provviste': 'Supplies', 'Camera da letto': 'Bedroom', 'Diario': 'Diary', 'Bagno': 'Bathroom', 'Stanza proibita': 'Forbidden room', 'Padrone di casa': 'Master of the house', 'Piano della casa': 'House floor',
+  'Chiave arrugginita': 'Rusty key', 'Cantina': 'Cellar',
+
+  /* Generazione */
+  'La classe non elenca stanze: uso tutte quelle del progetto.': 'The class lists no rooms: using all the rooms in the project.', 'Le regole permettono solo {0} stanze su {1}.': 'The rules allow only {0} of {1} rooms.',
+  'Non ho trovato posto per: {0}. Controlla vicini ammessi e uscite massime.': 'No place found for: {0}. Check allowed neighbors and maximum exits.', 'In “{0}” gli ostacoli chiudono un’uscita.': 'In “{0}” obstacles block an exit.',
+  'Set {0}': 'Set {0}', 'Eliminare il progetto?': 'Delete this project?',
+  '“{0}” verrà rimosso con tutte le sue mappe. L\'operazione non si può annullare; i file già salvati o esportati restano.': '“{0}” will be removed with all its maps. This cannot be undone; files you already saved or exported are kept.',
+  'Elimina progetto': 'Delete project', 'File del progetto pronto.': 'Project file ready.', 'Trascina per riempire le caselle, clic su un blocco per toglierlo': 'Drag to fill cells, click a block to remove it',
+  'Nuovo progetto…': 'New project…', 'Aggiungi una mappa al progetto': 'Add a map to the project', 'Esporta tutto il progetto': 'Export the whole project', 'Progetti chiusi': 'Closed projects',
+  'Questo progetto non è più disponibile.': 'This project is no longer available.', 'Tipo di blocco': 'Block type', 'Torna al progetto': 'Back to the project',
+
+  /* Scelta iniziale */
+  'Che mappa vuoi': 'What map will you', 'costruire?': 'build?', 'Open world': 'Open world',
+  'Disegni ogni mappa a mano, con piani, stanze e percorsi, e le colleghi in un mondo.': 'Draw every map by hand, with floors, rooms and paths, and connect them into a world.', 'Crea mappa': 'Create map', 'Procedurale': 'Procedural',
+  'Punto di partenza': 'Starting point', 'Crea progetto': 'Create project', 'Continua': 'Continue', 'Oppure': 'Or',
+
+  /* Viste */
+  'Grafo': 'Graph', 'Classi': 'Classes', 'Editor': 'Editor', 'Apri una stanza o un livello dalla galleria': 'Open a room or a level from the gallery', 'Rinomina il progetto': 'Rename the project', 'Nome del progetto': 'Project name',
+  'Un progetto open world ha almeno una mappa.': 'An open world project has at least one map.', 'Che cosa mostra il grafo': 'What the graph shows', 'Piani: {0}': 'Floors: {0}', 'Mappa unica': 'Unique map',
+  'Classe · {0} livelli': 'Class · {0} levels', 'Trascina su un altro nodo per collegarlo': 'Drag onto another node to connect it', 'Aggiungi nodo': 'Add node', 'Aggiungi mappa': 'Add map', 'Disponi': 'Arrange',
+  'Genera set di livelli': 'Generate level set', 'Il grafo è vuoto. Aggiungi un nodo per iniziare.': 'The graph is empty. Add a node to get started.', 'Livello generato': 'Generated level', 'Classe di livello': 'Level class',
+  'Livelli minimi': 'Minimum levels', 'Livelli massimi': 'Maximum levels', 'Apri': 'Open', 'Modifica la classe': 'Edit the class', 'Nessun collegamento.': 'No connections.', 'Collega a…': 'Connect to…', 'Punto in {0}': 'Point in {0}',
+  'Non indicato': 'Not set', 'Collegamento': 'Connection', 'Es. Botola': 'E.g. Trapdoor', 'Andata e ritorno': 'Both ways', 'Solo andata': 'One way', 'Probabilità (%)': 'Probability (%)', 'Inverti': 'Reverse', 'Livelli: {0}': 'Levels: {0}',
+  'Rigenera': 'Regenerate', 'Doppio clic su un livello per aprirlo nell’editor.': 'Double-click a level to open it in the editor.', 'Note sul progetto': 'Project notes', 'Come funziona': 'How it works',
+  'Ogni nodo è una classe di livello o una mappa unica. Trascina il punto sul bordo destro di un nodo verso un altro per collegarli, poi genera il set.': 'Each node is a level class or a unique map. Drag the dot on a node’s right edge onto another node to connect them, then generate the set.',
+  'Ogni nodo è una mappa. Trascina il punto sul bordo destro di un nodo verso un altro per collegarli; doppio clic per aprire una mappa.': 'Each node is a map. Drag the dot on a node’s right edge onto another node to connect them; double-click to open a map.',
+  'Mappe uniche': 'Unique maps', 'Nuova mappa unica': 'New unique map', 'Copia da un altro progetto': 'Copy from another project', 'Seme': 'Seed', 'Altro seme': 'Another seed', 'Estrai subito nemici e oggetti': 'Roll enemies and items now',
+  'Senza spunta restano i punti di spawn con le loro probabilità, da risolvere nel gioco.': 'When unchecked, spawn points keep their probabilities, to be resolved in the game.', 'Genera': 'Generate',
+  'Generazione completata con avvisi': 'Generation finished with warnings', 'Ho capito': 'Got it', 'Aggiungi almeno un nodo al grafo.': 'Add at least one node to the graph.', 'Genera un set di livelli': 'Generate a level set',
+  'Percorre il grafo e crea un livello per ogni classe, con gli stessi collegamenti. Le mappe uniche restano come le hai disegnate.': 'Follows the graph and creates a level for each class, with the same connections. Unique maps stay as you drew them.',
+  'Livelli generati: {0}.': 'Levels generated: {0}.', 'Crea prima una classe di stanza.': 'Create a room class first.', 'Genera stanze per la galleria': 'Generate rooms for the gallery', 'Quante': 'How many',
+  'Stanze aggiunte alla galleria: {0}.': 'Rooms added to the gallery: {0}.', 'Crea prima una classe di livello.': 'Create a level class first.', 'Genera livelli': 'Generate levels', 'Quanti': 'How many',
+
+  /* Classi */
+  'Aspetto e posizione': 'Look and position', 'Interno': 'Interior', 'Nemici e oggetti': 'Enemies and items', 'Struttura': 'Structure', 'Stanze del livello': 'Rooms in the level', 'Nuova classe': 'New class',
+  'Nuova classe di stanza': 'New room class', 'Nuova classe di livello': 'New level class', 'Nessuna classe.': 'No classes.', 'Casella dei livelli a caselle': 'Cell size for grid levels',
+  'Una stanza 1x1 occupa una casella.': 'A 1x1 room takes up one cell.', 'Aggiungi da un template': 'Add from a template', 'Crea una classe per iniziare.': 'Create a class to get started.', 'Esempio': 'Example',
+  'Altro esempio': 'Another example', 'Esempio generato dalla classe': 'Example generated from the class', 'Genera stanze…': 'Generate rooms…', 'Genera livelli…': 'Generate levels…', 'Disegna una stanza': 'Draw a room',
+  'Regole proprie': 'Own rules', 'Regole ereditate': 'Inherited rules', 'Torna al valore ereditato': 'Back to the inherited value', 'Torna al valore predefinito': 'Back to the default value', 'Ripristina {0}': 'Reset {0}',
+  'da {0}': 'from {0}', 'Nome della classe': 'Class name', 'Crea sottoclasse': 'Create subclass', 'Eredita da': 'Inherits from', 'Nessuna classe': 'No class', 'Sottoclassi che ereditano: {0}': 'Inheriting subclasses: {0}',
+  'Descrizione, atmosfera, note di design': 'Description, mood, design notes', 'Nessuna scelta: può stare accanto a tutte.': 'None selected: it can sit next to any room.', 'Facoltativo': 'Optional', 'Aggiungi nemico': 'Add enemy',
+  'Prob. %': 'Chance %', 'Aggiungi oggetto': 'Add item', 'Presenza %': 'Presence %', 'Dalla classe: {0}': 'From the class: {0}', 'Usa anche le sottoclassi': 'Use subclasses too', 'Torna ai vicini della classe': 'Back to the class neighbors',
+  'Apri la classe {0}': 'Open the {0} class', 'Aggiungi una classe di stanza': 'Add a room class', 'Aggiungi una classe di stanza…': 'Add a room class…', 'Nuova stanza': 'New room', 'Nuovo livello': 'New level',
+  'Serve almeno una scelta.': 'At least one option is required.', 'Riempi le caselle con rocce, fosse e spine. Adatta a tutti i livelli.': 'Fill the cells with rocks, pits and spikes. Works in every level.',
+  'Muri, forme ed elementi dove vuoi. Solo per i livelli liberi.': 'Walls, shapes and elements anywhere. For freeform levels only.', 'Disegna': 'Draw',
+
+  /* Galleria */
+  'Stanze': 'Rooms', 'Stanze nei livelli': 'Rooms in levels', 'Numero di stanze': 'Number of rooms', 'Nessun gruppo': 'No grouping', 'Senza classe': 'No class', 'In nessun livello': 'In no level', 'Generate': 'Generated',
+  'Disegnate': 'Drawn', 'Libere': 'Anywhere', 'Dalla galleria': 'From the gallery', 'Fuori dai set': 'Outside sets', 'Generati': 'Generated', 'Che cosa mostrare': 'What to show', 'Filtra per classe': 'Filter by class',
+  'Tutte le classi': 'All classes', 'Raggruppa per': 'Group by', 'Nessun risultato.': 'No results.', 'Le stanze compaiono qui dopo aver generato un livello.': 'Rooms appear here after you generate a level.',
+  'Nessun livello. Generane uno da una classe o disegna una mappa unica.': 'No levels. Generate one from a class or draw a unique map.',
+  'Nessuna stanza. Disegnane una o falla generare da una classe.': 'No rooms. Draw one or generate it from a class.', 'Assegna una classe': 'Assign a class', 'Assegna una classe…': 'Assign a class…', 'Salva in galleria': 'Save to gallery',
+  'Deseleziona': 'Deselect', 'Classe assegnata.': 'Class assigned.', 'Apri nell’editor': 'Open in the editor', 'Aggiungi al grafo come mappa unica': 'Add to the graph as a unique map', 'Nodo aggiunto al grafo.': 'Node added to the graph.',
+  '{0} variante': '{0} variant', 'Template “{0}” aggiunto.': 'Template “{0}” added.',
+  'È la partenza perché nessun collegamento ci arriva. Indica un altro nodo per cambiarla.': 'This is the start because no connection leads here. Mark another node to change it.',
+
+  /* Nell'editor */
+  'Stanza della galleria': 'Gallery room', 'Nel progetto': 'In the project', 'Apri la classe': 'Open the class',
+  'Le porte sul contorno indicano dove la stanza può collegarsi. Senza porte, ovunque.': 'Doors on the outline mark where the room can connect. With no doors, anywhere.', 'Classe della stanza': 'Room class', 'Spawn': 'Spawn',
+  'Probabilità di spawn': 'Spawn probability', 'Quantità minima': 'Minimum quantity', 'Quantità massima': 'Maximum quantity', 'Nemici possibili': 'Possible enemies', 'Oggetti possibili': 'Possible items',
+  'Aggiungi un nemico possibile': 'Add a possible enemy', 'Aggiungi un oggetto possibile': 'Add a possible item',
+  'Aggiungi almeno una voce: a ogni spawn ne viene estratta una, in base al peso.': 'Add at least one entry: each spawn draws one of them, based on weight.', '“{0}” salvata in galleria.': '“{0}” saved to the gallery.',
+  'Livello rigenerato.': 'Level regenerated.', 'Rigenerato con il seme {0}.': 'Regenerated with seed {0}.',
+  'Il pacchetto contiene il documento del progetto con grafo, classi, regole e probabilità, una cartella per ogni mappa con immagini e annotazioni, e il file riapribile in Dedalo.': 'The package contains the project document with graph, classes, rules and probabilities, a folder for each map with images and notes, and the file you can reopen in Dedalo.',
+  'Mappa {0} di {1}…': 'Map {0} of {1}…', 'Progetti aperti': 'Open projects', 'Nuovo progetto': 'New project', 'Viste del progetto': 'Project views', 'Blocco a caselle': 'Grid block', 'Spawn nemici': 'Enemy spawn',
+  'Spawn oggetti': 'Item spawn', 'Blocco': 'Block',
+
+  /* Parametri delle classi */
+  'Ovunque': 'Anywhere', 'All’inizio': 'At the start', 'Alla fine': 'At the end', 'Nei vicoli ciechi': 'In dead ends', 'A caselle': 'Grid', 'Posizione nel livello': 'Position in the level',
+  'Stanze vicine ammesse': 'Allowed neighboring rooms', 'Uscite massime': 'Maximum exits', 'Tipo di porta': 'Door type', 'Ingombro a caselle': 'Grid footprint', 'Forme nei livelli liberi': 'Shapes in freeform levels',
+  'Larghezza minima': 'Minimum width', 'Larghezza massima': 'Maximum width', 'Profondità minima': 'Minimum depth', 'Profondità massima': 'Maximum depth', 'Uso delle stanze disegnate (%)': 'Use of drawn rooms (%)',
+  'Interno generato': 'Generated interior', 'Densità degli ostacoli (%)': 'Obstacle density (%)', 'Ostacoli': 'Obstacles', 'Nemici minimi': 'Minimum enemies', 'Nemici massimi': 'Maximum enemies', 'Disposizione': 'Layout',
+  'Stanze minime': 'Minimum rooms', 'Stanze massime': 'Maximum rooms', 'Ramificazione (%)': 'Branching (%)', 'Percorsi ad anello (%)': 'Loops (%)', 'Corridoio minimo': 'Minimum corridor', 'Corridoio massimo': 'Maximum corridor',
+  'Larghezza dei corridoi': 'Corridor width', 'Moltiplicatore dei nemici': 'Enemy multiplier', 'Muro pieno': 'Solid wall', 'Roccia': 'Rock', 'Cassa': 'Crate', 'Fossa': 'Pit', 'Spine': 'Spikes', 'Da zero': 'From scratch',
+  'Una classe di stanza e una di livello da cui partire.': 'One room class and one level class to start from.', 'Sotterranei a stanze': 'Room dungeon',
+  'Stanze a caselle collegate da porte: tesoro, negozio, stanza segreta e boss in fondo.': 'Grid rooms connected by doors: treasure, shop, secret room and a boss at the end.', 'Cripta con corridoi': 'Crypt with corridors',
+  'Stanze libere di forme diverse unite da corridoi, con cappelle e una camera funeraria.': 'Freeform rooms of different shapes joined by corridors, with chapels and a burial chamber.', 'Casa infestata': 'Haunted house',
+  'Stanze che scelgono i vicini: la dispensa sta solo accanto alla cucina, il bagno accanto alla camera.': 'Rooms that choose their neighbors: the pantry only sits next to the kitchen, the bathroom next to the bedroom.'
 } };
 
 /* 'auto' segue il sistema: italiano se è la sua lingua, altrimenti inglese. */
@@ -142,12 +236,16 @@ function setLang(pref) {
   try { localStorage.setItem(LANG_KEY, langPref); } catch { /* vale fino alla chiusura */ }
 }
 setLang(langPref);
-function tr(s, ...v) {
-  const k = typeof s === 'string' ? s : s.reduce((a, x, i) => `${a}{${i - 1}}${x}`), t = (DICT[LANG]?.[k] ?? k).replace(/\|[a-z]+$/, '');
-  return v.length ? t.replace(/\{(\d)\}/g, (_, i) => v[i]) : t;
-}
+const textOf = s => { const k = typeof s === 'string' ? s : s.reduce((a, x, i) => `${a}{${i - 1}}${x}`); return (DICT[LANG]?.[k] ?? k).replace(/\|[a-z]+$/, ''); };
+const fillIn = (t, v) => v.length ? t.replace(/\{(\d)\}/g, (_, i) => v[i]) : t;
+/* Nei progetti procedurali “Livello” è il livello di gioco (il floor): i livelli sovrapposti di una mappa si chiamano allora “Piani”. */
+let storeys = false; const setStoreys = on => { storeys = on; };
+const STOREYS = { it: [[/livell(?=[oi])/g, 'pian'], [/Livell(?=[oi])/g, 'Pian']], en: [[/level(?=s?\b)/g, 'floor'], [/Level(?=s?\b)/g, 'Floor']] };
+const tr = (s, ...v) => fillIn(storeys ? (STOREYS[LANG] || []).reduce((t, [a, b]) => t.replace(a, b), textOf(s)) : textOf(s), v);
+/* Come tr, ma “Livello” resta sempre il livello di gioco: per grafo, classi, galleria e generazione. */
+const tw = (s, ...v) => fillIn(textOf(s), v);
 /* Rende traducibili le proprietà di un oggetto che contengono testo italiano. */
-function localized(o, props) { for (const p of props) if (p in o) { const it = o[p]; Object.defineProperty(o, p, { get: () => tr(it), enumerable: true }); } }
+function localized(o, props, f = tr) { for (const p of props) if (p in o) { const it = o[p]; Object.defineProperty(o, p, { get: () => f(it), enumerable: true }); } }
 /* Minuscolo dentro una frase italiana; in inglese quelle etichette aprono la frase. */
 const low = s => LANG === 'it' ? s.toLowerCase() : s;
 const DECIMAL = () => LANG === 'it' ? ',' : '.';

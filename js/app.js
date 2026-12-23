@@ -4,8 +4,8 @@ const $ = s => document.querySelector(s);
 const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
 const KEY = 'dedalo.v1';
 const S = {
-  open: [], cur: null, sel: new Set(), tool: 'select', mode: 'plan', edit: null, draft: null, drag: null, hover: null, clip: null, space: false, q: '', closed: new Set(), rename: null, anim: 0,
-  opt: { shape: 'rect', width: 2, wall: .25, stair: 'stairs', dest: 'down', stairW: 2, marker: 'enemy', door: 'door', opening: 'window', openingW: 1.5, smooth: true, area: 'water', areaDraw: 'free', areaSmooth: true, path: 'road', pathDraw: 'free', pathSmooth: true, pathW: 2, snap: .5, keep: false },
+  open: [], worlds: [], w: null, view: 'edit', wui: {}, whist: {}, rev: {}, cur: null, sel: new Set(), tool: 'select', mode: 'plan', edit: null, draft: null, drag: null, hover: null, clip: null, space: false, q: '', closed: new Set(), rename: null, anim: 0,
+  opt: { shape: 'rect', width: 2, wall: .25, stair: 'stairs', dest: 'down', stairW: 2, marker: 'enemy', door: 'door', opening: 'window', openingW: 1.5, smooth: true, area: 'water', areaDraw: 'free', areaSmooth: true, path: 'road', pathDraw: 'free', pathSmooth: true, pathW: 2, block: 'rock', snap: .5, keep: false },
   ui: {}, hist: {}
 };
 const P = () => S.open.find(p => p.id === S.cur), U = () => S.ui[S.cur] ||= { active: P().levels.at(-1).id, plan: null, iso: null };
@@ -17,9 +17,32 @@ const store = {
   get(k, f) { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } },
   set(k, v) { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch { toast(tr`Spazio del browser esaurito: salva la mappa su file.`); return false; } }
 };
+/* Un progetto (vedi world.js) è salvato come .w.<id> e ogni sua mappa come .p.<id>. windex elenca i progetti, index le mappe open world. */
+const W = () => S.worlds.find(w => w.id === S.w), proc = () => W()?.mode === 'proc', mapsOf = w => w.maps.map(id => S.open.find(p => p.id === id)).filter(Boolean);
+const worldName = w => w.name || S.open.find(p => p.id === w.maps[0])?.name || tw`Progetto`, worldOf = p => S.worlds.find(w => w.id === p.world);
 const index = () => store.get(KEY + '.index', []);
-function saveOpen() { store.set(KEY + '.open', { open: S.open.map(p => p.id), cur: S.cur, opt: S.opt }); }
-function saveProject(p, json) { store.set(KEY + '.p.' + p.id, json || JSON.stringify(p)); store.set(KEY + '.index', [{ id: p.id, name: p.name, t: Date.now() }, ...index().filter(x => x.id !== p.id)]); }
+/* Le mappe create prima dei progetti diventano progetti open world con una sola mappa. */
+function windex() {
+  let l = store.get(KEY + '.windex', null); if (l) return l;
+  l = index().map(x => { const w = newWorld('open'); w.id = 'w' + x.id; w.maps = [x.id]; store.set(KEY + '.w.' + w.id, w); return { id: w.id, name: x.name, mode: 'open', t: x.t }; }); store.set(KEY + '.windex', l); return l;
+}
+function saveOpen() { store.set(KEY + '.wopen', { open: S.worlds.map(w => w.id), cur: S.w, wui: Object.fromEntries(S.worlds.map(w => [w.id, S.wui[w.id]])), opt: S.opt }); }
+function noteWorld(w) { store.set(KEY + '.windex', [{ id: w.id, name: worldName(w), mode: w.mode, n: w.maps.length, t: Date.now() }, ...windex().filter(x => x.id !== w.id)]); }
+function saveWorld(w) { store.set(KEY + '.w.' + w.id, w); noteWorld(w); }
+/* In memoria restano solo le annotazioni compilate: all'apertura quelle vuote si ricreano. */
+const slim = (k, v) => k === 'ann' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x?.length)) : v;
+function saveProject(p, json) {
+  S.rev[p.id] = (S.rev[p.id] || 0) + 1; store.set(KEY + '.p.' + p.id, JSON.stringify(json ? JSON.parse(json) : p, slim)); const w = worldOf(p);
+  if (!w || w.mode === 'open') store.set(KEY + '.index', [{ id: p.id, name: p.name, t: Date.now() }, ...index().filter(x => x.id !== p.id)]); if (w) noteWorld(w);
+}
+function commitW() {
+  const w = W(), j = JSON.stringify(w), h = S.whist[w.id]; if (h.a[h.i] === j) return; h.a.length = h.i + 1; h.a.push(j); if (h.a.length > 120) h.a.shift(); h.i = h.a.length - 1; saveWorld(w);
+}
+/* Le mappe tolte restano in memoria fino alla chiusura: annullando tornano anche nel salvataggio. */
+function travelW(d) {
+  const h = S.whist[S.w]; if (!h?.a[h.i + d]) return; h.i += d; const w = JSON.parse(h.a[h.i]); S.worlds[S.worlds.findIndex(x => x.id === S.w)] = w;
+  for (const p of mapsOf(w)) if (localStorage.getItem(KEY + '.p.' + p.id) === null) saveProject(p); saveWorld(w); if (!w.maps.includes(S.cur)) S.cur = w.maps[0] || null; renderHub(); refresh();
+}
 function commit() {
   const p = P(); ensureSeq(p); const j = JSON.stringify(p), h = S.hist[p.id]; if (h.a[h.i] === j) return;
   h.a.length = h.i + 1; h.a.push(j); if (h.a.length > 120) h.a.shift(); h.i = h.a.length - 1; saveProject(p, j); syncBar();
@@ -30,29 +53,43 @@ function travel(d) {
 function fixState() { const p = P(); if (!p.levels.some(l => l.id === U().active)) U().active = p.levels.at(-1).id; for (const id of [...S.sel]) if (!byId(id)) S.sel.delete(id); if (S.edit && !byId(S.edit)) S.edit = null; }
 function changed(light) { geo.clear(); draw(); if (!light) refresh(); }
 function done() { commit(); changed(); }
+function adopt(p) { if (S.open.some(x => x.id === p.id)) return; ensureSeq(p); S.open.push(p); S.hist[p.id] = { a: [JSON.stringify(p)], i: 0 }; }
+function openWorld(w, maps) {
+  maps.forEach(p => { p.world = w.id; adopt(p); }); if (!S.worlds.some(x => x.id === w.id)) { S.worlds.push(w); S.whist[w.id] = { a: [JSON.stringify(w)], i: 0 }; }
+}
+/* Una mappa senza progetto ne riceve uno open world tutto suo. */
 function openProject(p) {
-  if (!S.open.some(x => x.id === p.id)) { ensureSeq(p); S.open.push(p); S.hist[p.id] = { a: [JSON.stringify(p)], i: 0 }; }
-  switchTo(p.id);
+  let w = worldOf(p); if (!w) { w = newWorld('open'); w.maps = [p.id]; openWorld(w, [p]); saveWorld(w); store.set(KEY + '.p.' + p.id, JSON.stringify(p, slim)); } adopt(p); switchTo(p.id);
 }
-function switchTo(id) { cancelDraft(); S.cur = id; S.sel.clear(); S.edit = null; geo.clear(); U(); if (!U().plan) fit(); if (S.mode === 'iso' && !U().iso) U().iso = isoFit(); saveOpen(); changed(); }
-function closeProject(id) {
-  const i = S.open.findIndex(p => p.id === id); S.open.splice(i, 1); if (!S.open.length) return createProject();
-  if (S.cur === id) switchTo(S.open[Math.max(0, i - 1)].id); else { saveOpen(); refresh(); }
+function switchTo(id) {
+  cancelDraft(); const p = S.open.find(p => p.id === id); S.cur = id; S.w = p.world; S.wui[S.w] = { ...S.wui[S.w], map: id }; S.sel.clear(); S.edit = null; geo.clear(); setView('edit', true); U(); if (!U().plan) fit(); if (S.mode === 'iso' && !U().iso) U().iso = isoFit(); saveOpen(); changed();
 }
-function createProject() { const names = new Set(index().map(x => x.name)); let n = 1; while (names.has(tr`Mappa ${n}`)) n++; const p = newProject(tr`Mappa ${n}`); saveProject(p); setMode('plan', true); openProject(p); }
-function deleteProject(id, name) {
-  confirmBox(tr`Eliminare la mappa?`, tr`“${name}” verrà rimossa da questo browser. L'operazione non si può annullare; i file già salvati o esportati restano.`, tr`Elimina mappa`, () => {
-    localStorage.removeItem(KEY + '.p.' + id); store.set(KEY + '.index', index().filter(x => x.id !== id)); if (S.open.some(p => p.id === id)) closeProject(id);
+/* Torna al progetto com'era: stessa mappa, stessa vista. */
+function switchWorld(id) {
+  const w = S.worlds.find(w => w.id === id), u = S.wui[id] || {}, view = u.view || (w.mode === 'proc' ? 'graph' : 'edit'); cancelDraft(); const map = w.maps.includes(u.map) ? u.map : w.mode === 'open' || view === 'edit' ? w.maps[0] : null;
+  if (map) switchTo(map); else { S.w = id; S.cur = null; S.sel.clear(); } if (view !== 'edit' || !map) setView(view === 'edit' ? 'graph' : view); saveOpen(); refresh();
+}
+function closeWorld(id) {
+  const i = S.worlds.findIndex(w => w.id === id); if (i < 0) return; const ids = new Set(S.open.filter(p => p.world === id).map(p => p.id)); S.worlds.splice(i, 1); S.open = S.open.filter(p => !ids.has(p.id)); for (const k of ids) { delete S.hist[k]; delete S.ui[k]; } delete S.whist[id];
+  if (!S.worlds.length) { S.w = S.cur = null; S.sel.clear(); saveOpen(); renderTabs(); return showStart(); } if (S.w === id) switchWorld(S.worlds[Math.max(0, i - 1)].id); else { saveOpen(); renderTabs(); }
+}
+function createProject() { const names = new Set(index().map(x => x.name)); let n = 1; while (names.has(tr`Mappa ${n}`)) n++; const p = newProject(tr`Mappa ${n}`); setMode('plan', true); openProject(p); saveProject(p); }
+function deleteWorld(id, name) {
+  confirmBox(tw`Eliminare il progetto?`, tw`“${name}” verrà rimosso con tutte le sue mappe. L'operazione non si può annullare; i file già salvati o esportati restano.`, tw`Elimina progetto`, () => {
+    const maps = new Set([...(store.get(KEY + '.w.' + id, {}).maps || []), ...S.open.filter(p => p.world === id).map(p => p.id)]); for (const m of maps) localStorage.removeItem(KEY + '.p.' + m); localStorage.removeItem(KEY + '.w.' + id);
+    store.set(KEY + '.index', index().filter(x => !maps.has(x.id))); store.set(KEY + '.windex', windex().filter(x => x.id !== id)); const start = !$('#start').hidden; if (S.worlds.some(w => w.id === id)) closeWorld(id); if (start) showStart();
   });
 }
 async function importFile(f) {
   try {
-    const p = sanitizeProject(JSON.parse(await f.text()));
-    if (index().some(x => x.id === p.id) || S.open.some(x => x.id === p.id)) { p.id = uid(); p.name += tr` (importata)`; }
-    saveProject(p); openProject(p); toast(tr`“${p.name}” aperta.`);
+    const { w, maps } = sanitizeWorld(JSON.parse(await f.text())), known = id => S.open.some(p => p.id === id) || localStorage.getItem(KEY + '.p.' + id) !== null;
+    if (windex().some(x => x.id === w.id) || maps.some(p => known(p.id))) { reId(w, maps); if (w.name) w.name += tr` (importata)`; else maps[0].name += tr` (importata)`; }
+    openWorld(w, maps); maps.forEach(p => saveProject(p)); saveWorld(w); hideStart(); switchWorld(w.id); toast(tr`“${worldName(w)}” aperta.`);
   } catch (e) { toast(e instanceof SyntaxError ? tr`Il file non è leggibile: serve un file .dedalo.json.` : e.message); }
 }
-const saveFile = () => { download(new Blob([projectJson(P())], { type: 'application/json' }), slug(P().name) + '.dedalo.json'); toast(tr`File della mappa pronto.`); };
+/* Una mappa open world da sola resta un file .dedalo.json come sempre; un progetto con più mappe le contiene tutte. */
+const loneMap = w => w.mode === 'open' && w.maps.length < 2;
+const saveFile = () => { const w = W(); if (!w) return; const lone = loneMap(w) && P(); download(new Blob([lone ? projectJson(lone) : worldJson(w, mapsOf(w))], { type: 'application/json' }), slug(worldName(w)) + '.dedalo.json'); toast(lone ? tr`File della mappa pronto.` : tw`File del progetto pronto.`); };
 
 /* ---------- Avvisi, menu, finestre ---------- */
 let toastT; function toast(s, act, fn) {
@@ -101,7 +138,7 @@ function paint() {
     if (S.hover && !S.sel.has(S.hover) && S.tool === 'select' && !S.drag) { const e = byId(S.hover); if (e && onLevel(e, L.id)) { ctx.globalAlpha = .55; outline(ctx, e, L.id, v, '#cdbcff'); ctx.globalAlpha = 1; } }
     paintDraft(v, T); if (!boxes) paintHandles(v);
   }
-  gizmo(v); $('#zoom').textContent = Math.round(cam().zoom / 32 * 100) + '%';
+  paintGuides(v); gizmo(v); $('#zoom').textContent = Math.round(cam().zoom / 32 * 100) + '%';
 }
 function dimension(v, x, y, s) { v.screen(ctx); ctx.font = `600 11px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(s).width + 14, [a, b] = v.toScreen(x, y); ctx.fillStyle = ACCENT; ctx.beginPath(); ctx.roundRect(a - w / 2, b + 9, w, 20, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(s, a, b + 19.5); }
 function paintDraft(v, T) {
@@ -172,7 +209,7 @@ function hit(w, z, lid = lvl().id) {
   return (P().settings.markers && pick('marker', e => dist(w, [e.x, e.y]) < r)) || pick('text', e => { const [x, y] = rotate(w[0] - e.x, w[1] - e.y, -(e.rot || 0) * Math.PI / 180); return Math.abs(x) < textWidth(e) / 2 + pt && Math.abs(y) < e.size * .7; })
     || pick('door', e => { const [x, y] = rotate(w[0] - e.x, w[1] - e.y, -e.rot * Math.PI / 180); return Math.abs(x) < e.w / 2 && Math.abs(y) < Math.max(.3, 7 / z); })
     || pick('stair', e => STAIRS[e.kind].run ? inPoly(w, stairQuad(e)) : stairEnds(e, lid).some(q => Math.abs(w[0] - q.x) < e.w / 2 && Math.abs(w[1] - q.y) < e.w / 2))
-    || pick('wall', e => lineDist(w, e.pts) < e.w / 2 + pt) || pick('path', e => lineDist(w, pathLine(e)) < e.w / 2 + pt) || pick('area', e => inPoly(w, roomPoly(e))) || pick('room', e => inPoly(w, roomPoly(e))) || pick('corridor', e => corridorDist(P(), e, w) < e.w / 2);
+    || pick('wall', e => lineDist(w, e.pts) < e.w / 2 + pt) || pick('path', e => lineDist(w, pathLine(e)) < e.w / 2 + pt) || pick('block', e => inPoly(w, roomPoly(e))) || pick('area', e => inPoly(w, roomPoly(e))) || pick('room', e => inPoly(w, roomPoly(e))) || pick('corridor', e => corridorDist(P(), e, w) < e.w / 2);
 }
 function hitIso(x, y) {
   const p = P(), v = view(), hs = levelHeights(p, cam().spread);
@@ -192,8 +229,8 @@ function carried(el, skip) {
     if ((o.type === 'marker' && spaceAt(p, L, [o.x, o.y]) === el) || (o.type === 'text' && inPoly([o.x, o.y], poly))) out.push({ o, k: 'xy', p: [o.x, o.y] });
     else if (o.type === 'door' && lineDist([o.x, o.y], poly, true) < .3) out.push({ o, k: 'door', p: [o.x, o.y], rot: o.rot });
     else if (o.type === 'corridor') for (const i of [0, o.pts.length - 1]) { if (touches(p, o, o.pts[i], el)) out.push({ o, k: 'pt', i, p: [...o.pts[i]] }); }
-    /* Zone e tracciati seguono solo la stanza che li contiene per intero. */
-    else if (isGround(o)) { if ((o.type === 'area' ? roomPoly(o) : pathLine(o)).every(q => inPoly(q, poly) || lineDist(q, poly, true) < .3)) out.push({ o, k: 'ground', p: [o.x, o.y], s: clone(o) }); }
+    /* Zone, tracciati e blocchi seguono solo la stanza che li contiene per intero. */
+    else if (isGround(o) || o.type === 'block') { if ((o.type !== 'path' ? roomPoly(o) : pathLine(o)).every(q => inPoly(q, poly) || lineDist(q, poly, true) < .3)) out.push({ o, k: 'ground', p: [o.x, o.y], s: clone(o) }); }
     else if (o.type === 'stair') { const k = ['a', 'b'].find(k => o[k].level === L && spaceAt(p, L, [o[k].x, o[k].y]) === el); if (k) out.push({ o, k: 'stair', p: [o[k].x, o[k].y], s: clone(o) }); }
   }
   return out;
@@ -238,7 +275,7 @@ function finishStair(a, b) {
 }
 /* Come disegna lo strumento attivo: Zona e Tracciato riusano i gesti di stanze e corridoi. */
 const drawAs = () => S.tool === 'area' ? (SHAPES[S.opt.areaDraw] ? 'room' : S.opt.areaDraw) : S.tool === 'path' ? S.opt.pathDraw : S.tool === 'corridor' || S.tool === 'wall' ? 'line' : S.tool;
-const boxShape = () => S.tool === 'area' ? S.opt.areaDraw : S.opt.shape, lineWidth = () => S.tool === 'path' ? S.opt.pathW : S.tool === 'wall' ? S.opt.wall : S.opt.width;
+const boxShape = () => S.tool === 'block' ? 'rect' : S.tool === 'area' ? S.opt.areaDraw : S.opt.shape, lineWidth = () => S.tool === 'path' ? S.opt.pathW : S.tool === 'wall' ? S.opt.wall : S.opt.width;
 const addBox = o => S.tool === 'area' ? add('area', AREAS[S.opt.area].label, { kind: S.opt.area, ...o }) : add('room', tr`Stanza`, o);
 const addPath = (pts, smooth) => add('path', PATHS[S.opt.path].label, { kind: S.opt.path, pts, w: S.opt.pathW, smooth: !!smooth });
 /* Menu di un vertice del corridoio: diramare e curvare. */
@@ -251,6 +288,15 @@ function vertexMenu(el, i) {
 /* Il nuovo corridoio parte dal vertice e ne eredita larghezza e colore; Invio o un secondo clic sull'ultimo punto lo chiude. */
 function branch(el, i) {
   const q = el.pts[i].slice(0, 2); setTool('corridor'); S.draft = { k: 'line', pts: [q], cur: q, w: el.w, branch: el.color ? { color: el.color } : {} }; syncTools(); draw();
+}
+/* Riempie un rettangolo di caselle con il blocco scelto; un clic su un blocco dello stesso tipo libera quella casella. */
+function cutBlock(e, c) {
+  const R = [[e.x, e.y, e.w, c.y - e.y], [e.x, c.y + c.h, e.w, e.y + e.h - c.y - c.h]], y0 = Math.max(e.y, c.y), h = Math.min(e.y + e.h, c.y + c.h) - y0; R.push([e.x, y0, c.x - e.x, h], [c.x + c.w, y0, e.x + e.w - c.x - c.w, h]);
+  return R.filter(r => r[2] > .01 && r[3] > .01).map(([x, y, w, h]) => ({ ...clone(e), id: uid(), seq: 0, x, y, w, h }));
+}
+function paintCells(d) {
+  const p = P(), L = lvl().id, box = [d.x + .01, d.y + .01, d.x + d.w - .01, d.y + d.h - .01], over = p.els.filter(e => e.type === 'block' && e.level === L && !e.rot && hits(box, [e.x, e.y, e.x + e.w, e.y + e.h])), erase = d.w * d.h === 1 && over.some(e => e.kind === S.opt.block);
+  p.els = p.els.flatMap(e => !over.includes(e) ? [e] : e.shape === 'rect' ? cutBlock(e, d) : []); const k = S.opt.block; if (!erase) p.els.push({ id: uid(), type: 'block', level: L, name: nextName(p, BLOCKS[k].label), kind: k, shape: 'rect', color: null, rot: 0, x: d.x, y: d.y, w: d.w, h: d.h, ann: newAnn() }); S.sel.clear(); done();
 }
 function finishDraft() {
   const d = S.draft; if (!d) return;
@@ -297,7 +343,8 @@ cv.addEventListener('pointerdown', e => {
   }
   if (S.tool === 'door') { const n = doorSpot(w); if (n.d > 1) return toast(tr`Avvicinati a un muro per inserire la porta.`); add('door', DOORS[S.opt.door], { kind: S.opt.door, x: n.q[0], y: n.q[1], rot: round(n.rot), w: S.opt.door === 'double' ? 2 : 1.5 }); return; }
   if (S.tool === 'opening') { const n = doorSpot(w), k = S.opt.opening; if (n.d > 1) return toast(k === 'hole' ? tr`Avvicinati a un muro per aprire il buco.` : tr`Avvicinati a un muro per inserire la finestra.`); add('door', DOORS[k], { kind: k, x: n.q[0], y: n.q[1], rot: round(n.rot), w: S.opt.openingW }); return; }
-  if (S.tool === 'marker') return void add('marker', MARKERS[S.opt.marker].label, { kind: S.opt.marker, x: q[0], y: q[1] });
+  if (S.tool === 'block') { const c = [Math.floor(w[0]), Math.floor(w[1])]; S.drag = { k: 'cells', a: c }; S.draft = { k: 'box', x: c[0], y: c[1], w: 1, h: 1, rot: 0 }; return draw(); }
+  if (S.tool === 'marker') return void add('marker', MARKERS[S.opt.marker].label, { kind: S.opt.marker, x: q[0], y: q[1], ...(isSpawn({ type: 'marker', kind: S.opt.marker }) && { spawn: newSpawn([{ name: '', weight: 1 }]) }) });
   const editName = () => setTimeout(() => { const i = $('#right .title'); i?.focus(); i?.select(); });
   if (S.tool === 'note') { add('marker', tr`Annotazione`, { kind: 'note', x: q[0], y: q[1], label: true }); return editName(); }
   if (S.tool === 'text') { add('text', tr`Testo`, { x: q[0], y: q[1], size: .9 }); return editName(); }
@@ -326,6 +373,7 @@ cv.addEventListener('pointermove', e => {
   if (g.k === 'vert') { if (!g.on && g.tap && dist(s, g.s0) < 4) return; const V = g.V, n = V.length; let q = snap(w); if (e.shiftKey) q = axis(V[(g.i + n - 1) % n], q); V[g.i] = [...q, ...V[g.i].slice(2)]; g.on = true; isBox(g.el) ? setRoomVerts(g.el, V) : g.el.pts = clone(V); carry(g.list, () => q); return changed(true); }
   if (g.k === 'end') { let q = snap(w); const o = g.el[g.end === 'a' ? 'b' : 'a']; if (e.shiftKey) q = axis([o.x, o.y], q); if (STAIRS[g.el.kind].run && dist(q, [o.x, o.y]) < 1) return; [g.el[g.end].x, g.el[g.end].y] = q; return changed(true); }
   if (g.k === 'box') { let q = snap(w); let W = q[0] - g.a[0], H = q[1] - g.a[1]; if (e.shiftKey || SHAPES[boxShape()].ratio) { const m = Math.max(Math.abs(W), Math.abs(H)); W = m * (Math.sign(W) || 1); H = m * (Math.sign(H) || 1); } S.draft = { k: 'box', x: Math.min(g.a[0], g.a[0] + W), y: Math.min(g.a[1], g.a[1] + H), w: Math.abs(W), h: Math.abs(H), rot: 0 }; }
+  if (g.k === 'cells') { const c = [Math.floor(w[0]), Math.floor(w[1])], x = Math.min(c[0], g.a[0]), y = Math.min(c[1], g.a[1]); S.draft = { k: 'box', x, y, w: Math.abs(c[0] - g.a[0]) + 1, h: Math.abs(c[1] - g.a[1]) + 1, rot: 0 }; }
   if (g.k === 'free') { if (dist(S.draft.pts.at(-1), w) > 3 / v.cam.zoom) S.draft.pts.push(w); }
   if (g.k === 'line') { const q = snap(w); S.draft.cur = e.shiftKey ? axis(g.a, q) : q; }
   if (g.k === 'stair' && STAIRS[S.opt.stair].run) { const q = snap(w); S.draft = { k: 'stair', a: g.a, b: e.shiftKey ? axis(g.a, q) : q }; }
@@ -342,6 +390,7 @@ function endDrag(e, abort) {
   if (g.k === 'box') {
     const s = boxShape(), D = SHAPES[s].def || [6, 6]; let b = d && d.w >= .5 && d.h >= .5 ? { x: d.x, y: d.y, w: d.w, h: d.h } : { x: g.a[0] - D[0] / 2, y: g.a[1] - D[1] / 2, w: D[0], h: D[1] }; addBox({ shape: s, ...b });
   }
+  if (g.k === 'cells') { S.draft = null; return paintCells(d); }
   if (g.k === 'free' && S.tool === 'path') {
     const z = cam().zoom, sm = S.opt.pathSmooth; let q = simplify(d.pts, (sm ? 4 : 9) / z); if (!sm) q = q.map(snap).filter((x, i, a) => !i || dist(x, a[i - 1]) > .01);
     if (q.length < 2 || lineLength(d.pts) * z < 14) { S.draft = null; toast(tr`Tieni premuto e traccia il percorso.`); } else addPath(q, sm);
@@ -420,7 +469,7 @@ const labelled = els => els.filter(e => e.type !== 'text'), allLabelled = els =>
 function rename(id) { S.rename = id; document.body.classList.remove('noL'); const e = byId(id); if (e) S.closed.delete(e.level); refresh(); const i = $('#tree input'); i?.focus(); i?.select(); }
 
 /* ---------- Barra e strumenti ---------- */
-const TOOLS = [['select', 'cursor', 'Seleziona', 'V'], ['hand', 'hand', 'Sposta la vista', 'H'], '-', ['room', 'room', 'Stanza', 'R'], ['pen', 'pen', 'Stanza a poligono', 'P'], ['free', 'free', 'Stanza a mano libera', 'F'], ['corridor', 'corridor', 'Corridoio', 'C'], ['wall', 'wall', 'Muro interno', 'W'], ['door', 'door', 'Porta', 'D'], ['opening', 'window', 'Finestra o buco nel muro', 'O'], ['stair', 'stairs', 'Scala tra livelli', 'S'], '-', ['area', 'area', 'Zona di terreno', 'Z'], ['path', 'path', 'Strada o tracciato', 'L'], '-', ['marker', 'pin', 'Punto', 'M'], ['note', 'note', 'Annotazione', 'I'], ['text', 'text', 'Testo', 'T']];
+const TOOLS = [['select', 'cursor', 'Seleziona', 'V'], ['hand', 'hand', 'Sposta la vista', 'H'], '-', ['room', 'room', 'Stanza', 'R'], ['pen', 'pen', 'Stanza a poligono', 'P'], ['free', 'free', 'Stanza a mano libera', 'F'], ['corridor', 'corridor', 'Corridoio', 'C'], ['wall', 'wall', 'Muro interno', 'W'], ['door', 'door', 'Porta', 'D'], ['opening', 'window', 'Finestra o buco nel muro', 'O'], ['stair', 'stairs', 'Scala tra livelli', 'S'], ['block', 'block', 'Blocco a caselle', 'B'], '-', ['area', 'area', 'Zona di terreno', 'Z'], ['path', 'path', 'Strada o tracciato', 'L'], '-', ['marker', 'pin', 'Punto', 'M'], ['note', 'note', 'Annotazione', 'I'], ['text', 'text', 'Testo', 'T']];
 $('#tools').onclick = e => { const b = e.target.closest('[data-t]'); if (b) setTool(b.dataset.t); };
 const shapeSvg = k => `<svg class="shape" width="20" height="16" viewBox="-1 -1 22 18" aria-hidden="true"><path d="M${SHAPES[k].pts.map(([x, y]) => { const w = SHAPES[k].ratio || ['oct', 'cross', 'L'].includes(k) ? 16 : 20; return `${(x * w + (20 - w) / 2).toFixed(1)} ${(y * (k === 'ellipse' || k === 'rect' ? 12 : 16) + (k === 'ellipse' || k === 'rect' ? 2 : 0)).toFixed(1)}`; }).join('L')}Z"/></svg>`;
 function syncTools() {
@@ -442,10 +491,11 @@ function syncTools() {
     if (how !== 'room') h += `<label><input type="checkbox" data-b="${t}Smooth" ${o[t + 'Smooth'] ? 'checked' : ''}>${tr`Curva`}</label>`; if (t === 'path') h += n('pathW', tr`Larghezza`, .1);
     h += hint({ room: tr`Trascina per disegnare, clic per la misura base`, free: t === 'area' ? tr`Tieni premuto e traccia il contorno` : tr`Tieni premuto e traccia il percorso`, pen: S.draft ? tr`Clic sul primo punto o Invio per chiudere` : tr`Clic per ogni angolo della zona`, line: S.draft ? tr`Clic per ogni svolta, Invio per finire` : tr`Trascina un tratto, oppure clic per ogni svolta` }[how]);
   }
+  else if (t === 'block') h = `<div class="grp">${Object.entries(BLOCKS).map(([k, b]) => op('block', k, `<span class="dot sq" style="background:${b.color}"></span>${b.label}`, b.label)).join('')}</div>${hint(tr`Trascina per riempire le caselle, clic su un blocco per toglierlo`)}`;
   else if (t === 'note') h = hint(tr`Clic in un punto qualsiasi della mappa, poi scrivi`);
   else if (t === 'stair') { const p = P(); h = `<label>${tr`Tipo`}<select data-s="stair">${Object.entries(STAIRS).map(([k, s]) => `<option value="${k}" ${o.stair === k ? 'selected' : ''}>${s.label}</option>`).join('')}</select></label><label>${tr`Porta a`}<select data-s="dest"><option value="up" ${o.dest === 'up' ? 'selected' : ''}>${tr`Livello sopra`}</option><option value="down" ${o.dest === 'down' ? 'selected' : ''}>${tr`Livello sotto`}</option>${p.levels.filter(l => l.id !== lvl().id).toReversed().map(l => `<option value="${l.id}" ${o.dest === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>${n('stairW', tr`Larghezza`)}${hint(STAIRS[o.stair].run ? tr`Trascina dall’inizio alla fine: ${esc(destName())}` : tr`Clic per collegare: ${esc(destName())}`)}`; }
   else if (t === 'marker') h = `<div class="grp">${Object.entries(MARKERS).filter(([k]) => k !== 'note').map(([k, m]) => op('marker', k, `<span class="dot" style="background:${m.color};color:#111">${icon(m.icon, 14)}</span>`, m.label)).join('')}</div>${hint(MARKERS[o.marker].label)}`;
-  if (h && !['select', 'hand'].includes(t) && S.mode !== 'iso') h += `<label title="${tr`Lo strumento resta attivo dopo ogni inserimento`}"><input type="checkbox" data-b="keep" ${o.keep ? 'checked' : ''}>${tr`Ripeti|strumento`}</label>`;
+  if (h && !['select', 'hand', 'block'].includes(t) && S.mode !== 'iso') h += `<label title="${tr`Lo strumento resta attivo dopo ogni inserimento`}"><input type="checkbox" data-b="keep" ${o.keep ? 'checked' : ''}>${tr`Ripeti|strumento`}</label>`;
   $('#opts').innerHTML = h;
 }
 $('#opts').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.o) { if (d.o === 'areaDraw' || d.o === 'pathDraw') cancelDraft(); if (d.o === 'path') { S.opt.pathW = PATHS[d.v].w; if (S.draft) S.draft.w = S.opt.pathW; } S.opt[d.o] = d.v === 'true' ? true : d.v === 'false' ? false : d.v; saveOpen(); syncTools(); } if (d.a === 'reset') { U().iso = null; fit(); syncTools(); } if (d.a === 'endedit') { S.edit = null; syncTools(); draw(); refresh(); } };
@@ -472,31 +522,40 @@ function settingsDialog() {
   $('#sLang').onchange = e => { setLang(e.target.value); drawChrome(); refresh(); dlg.close(); settingsDialog(); }; $('#sLang').focus();
 }
 $('#file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };
-$('#newTab').onclick = createProject; $('#undo').onclick = () => travel(-1); $('#redo').onclick = () => travel(1);
+$('#newTab').onclick = () => showStart(); $('#undo').onclick = () => travel(-1); $('#redo').onclick = () => travel(1);
 $('#tL').onclick = () => document.body.classList.toggle('noL'); $('#tR').onclick = () => document.body.classList.toggle('noR');
 $('#mode').onclick = e => e.target.dataset.m && setMode(e.target.dataset.m); $('#export').onclick = exportDialog;
 $('#viewMenu').onclick = e => menuAt(e.currentTarget, viewItems().slice(1));
 $('#zoom').onclick = e => menuAt(e.currentTarget, [{ t: tr`Ingrandisci`, k: '+', fn: () => zoomAt(1.25) }, { t: tr`Riduci`, k: '−', fn: () => zoomAt(.8) }, { t: tr`Adatta alla vista`, k: '1', fn: fit }, { t: '100%', k: '0', fn: () => zoomAt(32 / cam().zoom) }]);
 $('#addLevel').onclick = e => menuAt(e.currentTarget, [{ t: tr`Sopra “${lvl().name}”`, icon: 'up', fn: () => addLevel('above') }, { t: tr`Sotto “${lvl().name}”`, icon: 'down', fn: () => addLevel('below') }, { t: tr`Duplica “${lvl().name}”`, icon: 'copy', fn: () => dupLevel(lvl()) }]);
 $('#crumb').onclick = e => menuAt(e.currentTarget, [{ head: tr`Livello attivo` }, ...P().levels.toReversed().map(l => ({ t: l.name, on: l.id === lvl().id, fn: () => activate(l.id) }))]);
-$('#home').onclick = e => { const open = new Set(S.open.map(p => p.id)), old = index().filter(x => !open.has(x.id)); menuAt(e.currentTarget, [{ t: tr`Nuova mappa`, icon: 'plus', fn: createProject }, { t: tr`Apri file…`, icon: 'upload', fn: () => $('#file').click() }, { t: tr`Salva file`, icon: 'download', k: '⌘S', fn: saveFile }, { t: tr`Esporta pacchetto…`, icon: 'layers', k: '⌘E', fn: exportDialog }, { t: tr`Apri la mappa di esempio`, icon: 'star', fn: () => { const p = demoProject(); saveProject(p); openProject(p); } }, { t: tr`Impostazioni…`, icon: 'sliders', k: '⌘,', fn: settingsDialog }, old.length && '-', old.length && { head: tr`Mappe chiuse` }, ...old.slice(0, 12).map(x => ({ t: x.name, icon: 'file', fn: () => loadProject(x.id) })), '-', { t: tr`Elimina “${P().name}”…`, icon: 'trash', danger: 1, fn: () => deleteProject(S.cur, P().name) }]); };
-function loadProject(id) { try { const raw = store.get(KEY + '.p.' + id), p = sanitizeProject(raw); openProject(p); return true; } catch { toast(tr`Questa mappa non è più disponibile nel browser.`); return false; } }
+$('#home').onclick = e => {
+  const w = W(), open = new Set(S.worlds.map(w => w.id)), old = windex().filter(x => !open.has(x.id)); if (!w) return showStart();
+  menuAt(e.currentTarget, [{ t: tw`Nuovo progetto…`, icon: 'plus', fn: () => showStart() }, w.mode === 'open' && { t: tw`Aggiungi una mappa al progetto`, icon: 'graph', fn: () => addMap() }, { t: tr`Apri file…`, icon: 'upload', fn: () => $('#file').click() }, { t: tr`Salva file`, icon: 'download', k: '⌘S', fn: saveFile }, P() && { t: tr`Esporta pacchetto…`, icon: 'layers', k: '⌘E', fn: exportDialog }, !loneMap(w) && { t: tw`Esporta tutto il progetto`, icon: 'layers', fn: exportWorld }, { t: tr`Apri la mappa di esempio`, icon: 'star', fn: openDemo }, { t: tr`Impostazioni…`, icon: 'sliders', k: '⌘,', fn: settingsDialog },
+    old.length && '-', old.length && { head: tw`Progetti chiusi` }, ...old.slice(0, 12).map(x => ({ t: x.name, icon: x.mode === 'proc' ? 'grid' : 'plan', fn: () => loadWorld(x.id) })), '-', { t: tr`Rinomina`, icon: 'text', fn: renameWorld }, { t: tr`Elimina “${worldName(w)}”…`, icon: 'trash', danger: 1, fn: () => deleteWorld(w.id, worldName(w)) }]);
+};
+const openDemo = () => { const p = demoProject(); openProject(p); saveProject(p); };
+function readWorld(id) {
+  const raw = store.get(KEY + '.w.' + id, null); if (!raw) return null; const maps = (raw.maps || []).flatMap(m => { try { return [sanitizeProject(store.get(KEY + '.p.' + m))]; } catch { return []; } }); if (!maps.length && raw.mode !== 'proc') return null;
+  const w = newWorld(raw.mode === 'proc' ? 'proc' : 'open', raw.name || null); w.id = id; w.desc = String(raw.desc || ''); return { w: cleanWorld(w, raw, maps), maps };
+}
+function loadWorld(id) { if (S.worlds.some(w => w.id === id)) { switchWorld(id); return true; } const r = readWorld(id); if (!r) { toast(tw`Questo progetto non è più disponibile.`); store.set(KEY + '.windex', windex().filter(x => x.id !== id)); return false; } openWorld(r.w, r.maps); switchWorld(id); return true; }
 { const g = $('#gizmo'); let d = null; g.onpointerdown = e => { d = { x: e.clientX, y: e.clientY, m: 0 }; g.setPointerCapture(e.pointerId); }; g.onpointermove = e => { if (!d) return; const x = e.clientX - d.x, y = e.clientY - d.y; if (!d.m && Math.hypot(x, y) < 4) return; d.m = 1; if (S.mode !== 'iso') { setMode('iso'); cancelAnimationFrame(S.anim); U().iso = isoFit(); } orbit(x * 1.4, y * 1.4); d.x = e.clientX; d.y = e.clientY; }; g.onpointerup = () => { g.moved = d?.m; d = null; }; g.onclick = () => { if (!g.moved) setMode(S.mode === 'iso' ? 'plan' : 'iso'); g.moved = 0; }; }
 
 function syncBar() {
   const p = P(), h = S.hist[p.id], L = levelEls(p, lvl().id), n = t => L.filter(e => e.type === t).length; $('#undo').disabled = !h.i; $('#redo').disabled = h.i >= h.a.length - 1;
   $('#crumb').innerHTML = `<span>${esc(p.name)} /</span><b>${esc(lvl().name)}</b>${icon('down', 12)}`; document.querySelectorAll('#mode button').forEach(b => { b.classList.toggle('on', b.dataset.m === S.mode); b.ariaPressed = b.dataset.m === S.mode; });
-  $('#stats').innerHTML = `<span>${tr`Stanze: ${n('room')}`}</span><span>${tr`Corridoi: ${n('corridor')}`}</span><span>${tr`Punti: ${n('marker')}`}</span>`; stage.className = p.settings.theme === 'paper' ? 'light' : p.settings.theme === 'blueprint' ? 'blue' : ''; document.title = `${p.name} — Dedalo`;
+  $('#stats').innerHTML = `<span>${tr`Stanze: ${n('room')}`}</span><span>${tr`Corridoi: ${n('corridor')}`}</span><span>${tr`Punti: ${n('marker')}`}</span>`; stage.className = p.settings.theme === 'paper' ? 'light' : p.settings.theme === 'blueprint' ? 'blue' : ''; document.title = `${p.name} — Dedalo`; $('#crumb').title = worldName(W());
 }
 function renderTabs() {
-  $('#tabs').innerHTML = S.open.map(p => `<div class="tab ${p.id === S.cur ? 'on' : ''}"><button role="tab" aria-selected="${p.id === S.cur}" data-id="${p.id}" title="${tr`Doppio clic per rinominare`}">${esc(p.name)}</button><button class="ib" data-close="${p.id}" title="${tr`Chiudi (resta salvata)`}" aria-label="${tr`Chiudi ${esc(p.name)}`}">${icon('x', 12)}</button></div>`).join('');
+  $('#tabs').innerHTML = S.worlds.map(w => { const n = worldName(w), on = w.id === S.w; return `<div class="tab ${on ? 'on' : ''}"><button role="tab" aria-selected="${on}" data-id="${w.id}" title="${tr`Doppio clic per rinominare`}">${icon(w.mode === 'proc' ? 'grid' : 'plan', 13)}<span>${esc(n)}</span></button><button class="ib" data-close="${w.id}" title="${tr`Chiudi (resta salvata)`}" aria-label="${tr`Chiudi ${esc(n)}`}">${icon('x', 12)}</button></div>`; }).join(''); renderViews();
 }
-$('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.close) closeProject(b.dataset.close); else if (b.dataset.id !== S.cur) switchTo(b.dataset.id); };
-$('#tabs').ondblclick = e => { if (e.target.dataset.id) { select([]); document.body.classList.remove('noR'); const i = $('#right .title'); i?.focus(); i?.select(); } };
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.close) closeWorld(b.dataset.close); else if (b.dataset.id !== S.w) switchWorld(b.dataset.id); };
+$('#tabs').ondblclick = e => { if (e.target.closest('[data-id]')) { if (!loneMap(W())) return renameWorld(); select([]); document.body.classList.remove('noR'); const i = $('#right .title'); i?.focus(); i?.select(); } };
 
 /* ---------- Albero dei livelli ---------- */
-const typeIcon = e => e.type === 'marker' ? MARKERS[e.kind].icon : isOpening(e) ? e.kind : { room: 'room', corridor: 'corridor', wall: 'wall', door: 'door', stair: 'stairs', text: 'text', area: 'area', path: 'path' }[e.type];
-const haystack = e => [e.name, typeName(e), e.kind && (MARKERS[e.kind]?.label || DOORS[e.kind]), e.ann.setting, e.ann.desc, e.ann.tags, ...['enemies', 'items', 'events', 'fields'].flatMap(k => e.ann[k].flatMap(x => [x.name, x.note])), ...assetsIn(P(), e).map(a => a.name)].join(' ').toLowerCase();
+const typeIcon = e => e.type === 'marker' ? MARKERS[e.kind].icon : isOpening(e) ? e.kind : { room: 'room', block: 'block', corridor: 'corridor', wall: 'wall', door: 'door', stair: 'stairs', text: 'text', area: 'area', path: 'path' }[e.type];
+const haystack = e => [e.name, typeName(e), e.kind && (MARKERS[e.kind]?.label || DOORS[e.kind]), e.ann.setting, e.ann.desc, e.ann.tags, ...['enemies', 'items', 'events', 'fields'].flatMap(k => e.ann[k].flatMap(x => [x.name, x.note])), ...(e.spawn?.list || []).map(x => x.name), ...assetsIn(P(), e).map(a => a.name)].join(' ').toLowerCase();
 function renderTree() {
   const p = P(), q = S.q.trim().toLowerCase(), C = codes(p), act = lvl().id; let h = '', found = 0;
   const name = (id, n) => S.rename === id ? `<input value="${esc(n)}" data-rn="${id}" aria-label="${tr`Nuovo nome`}">` : `<span class="nm">${esc(n)}</span>`;
@@ -505,9 +564,13 @@ function renderTree() {
     const l = p.levels[i], shut = !q && S.closed.has(l.id), all = p.els.filter(e => onLevel(e, l.id)), match = e => !q || haystack(e).includes(q); if (q && !all.some(match)) continue;
     h += `<div class="row lvl ${l.id === act ? 'act' : ''} ${l.visible ? '' : 'off'}" data-l="${l.id}" tabindex="0"><button class="tw" data-tw aria-label="${shut ? tr`Espandi` : tr`Comprimi`} ${esc(l.name)}" aria-expanded="${!shut}">${icon(shut ? 'right' : 'down', 12)}</button>${icon('layers', 14)}${name(l.id, l.name)}<button class="ib" data-more title="${tr`Altre azioni`}" aria-label="${tr`Azioni per ${esc(l.name)}`}">${icon('list', 13)}</button><button class="ib ${l.locked ? 'keep' : ''}" data-lock title="${l.locked ? tr`Sblocca livello` : tr`Blocca livello`}" aria-label="${l.locked ? tr`Sblocca livello` : tr`Blocca livello`}">${icon(l.locked ? 'lock' : 'unlock', 13)}</button><button class="ib keep" data-eye title="${l.visible ? tr`Nascondi livello` : tr`Mostra livello`}" aria-label="${l.visible ? tr`Nascondi livello` : tr`Mostra livello`}">${icon(l.visible ? 'eye' : 'eyeOff', 13)}</button></div>`;
     if (shut) continue; const own = new Map(), loose = []; for (const m of all.filter(e => e.type === 'marker')) { const s = spaceAt(p, l.id, [m.x, m.y]); s ? own.set(s.id, [...own.get(s.id) || [], m]) : loose.push(m); }
-    const hid = new Set(); for (const t of ['room', 'corridor', 'stair', 'door', 'wall', 'area', 'path', 'text']) for (const e of all.filter(e => e.type === t)) {
+    const hid = new Set(); for (const t of ['room', 'corridor', 'stair', 'door', 'wall', 'block', 'area', 'path', 'text']) {
+      /* Tanti blocchi stanno in un gruppo, chiuso finché non lo si apre. */
+      const B = all.filter(e => e.type === t), many = t === 'block' && !q && B.length > 3, gk = 'blk' + l.id; if (many) { found++; h += `<div class="row" data-grp="${l.id}" tabindex="0" style="padding-left:16px"><button class="tw" data-tw aria-label="${tr`Blocchi`}" aria-expanded="${S.closed.has(gk)}">${icon(S.closed.has(gk) ? 'down' : 'right', 12)}</button>${icon('block', 14)}<span class="nm">${tr`Blocchi`}</span><span class="cd">${B.length}</span></div>`; if (!S.closed.has(gk)) continue; }
+      for (const e of B) {
       const kids = (own.get(e.id) || []).filter(match), show = match(e); (own.get(e.id) || []).forEach(m => hid.add(m.id)); if (!show && !kids.length) continue; const c = !q && S.closed.has(e.id);
-      h += row(e, 16, kids.length ? `<button class="tw" data-tw aria-label="${c ? tr`Espandi` : tr`Comprimi`} ${esc(e.name)}" aria-expanded="${!c}">${icon(c ? 'right' : 'down', 12)}</button>` : ''); if (!c) h += kids.map(m => row(m, 32)).join('');
+      h += row(e, many ? 32 : 16, kids.length ? `<button class="tw" data-tw aria-label="${c ? tr`Espandi` : tr`Comprimi`} ${esc(e.name)}" aria-expanded="${!c}">${icon(c ? 'right' : 'down', 12)}</button>` : ''); if (!c) h += kids.map(m => row(m, 32)).join('');
+      }
     }
     h += loose.filter(match).map(m => row(m, 16)).join(''); if (!all.length) h += `<div class="none">${tr`Livello vuoto. Premi R per disegnare una stanza.`}</div>`;
   }
@@ -515,14 +578,14 @@ function renderTree() {
 }
 $('#q').oninput = e => { S.q = e.target.value; renderTree(); };
 $('#tree').onclick = e => {
-  const r = e.target.closest('.row'); if (!r || e.target.matches('input')) return; const b = e.target.closest('button'), el = r.dataset.el && byId(r.dataset.el), l = r.dataset.l && P().levels.find(x => x.id === r.dataset.l), id = (el || l).id;
+  const r = e.target.closest('.row'); if (!r || e.target.matches('input')) return; const g = r.dataset.grp; if (g) { if (e.target.closest('[data-tw]')) { S.closed.has('blk' + g) ? S.closed.delete('blk' + g) : S.closed.add('blk' + g); return renderTree(); } return select(P().els.filter(x => x.type === 'block' && x.level === g && !x.locked && !x.hidden).map(x => x.id)); } const b = e.target.closest('button'), el = r.dataset.el && byId(r.dataset.el), l = r.dataset.l && P().levels.find(x => x.id === r.dataset.l), id = (el || l).id;
   if (b && 'tw' in b.dataset) { S.closed.has(id) ? S.closed.delete(id) : S.closed.add(id); return renderTree(); }
   if (b && 'more' in b.dataset) return menuAt(b, levelMenu(l)); if (b && 'lock' in b.dataset) { (el || l).locked = !(el || l).locked; return done(); }
   if (b && 'eye' in b.dataset) { if (l) { if (e.altKey) return solo(l); l.visible = !l.visible; } else { el.hidden = !el.hidden; } return done(); }
   if (l) return activate(l.id); if (e.shiftKey || e.metaKey || e.ctrlKey) return select([el.id], true); goto(el); $(`#tree [data-el="${el.id}"]`)?.focus({ preventScroll: true });
 };
-$('#tree').ondblclick = e => { const r = e.target.closest('.row'); if (r && !e.target.closest('button,input')) rename(r.dataset.el || r.dataset.l); };
-$('#tree').oncontextmenu = e => { const r = e.target.closest('.row'); if (!r) return; e.preventDefault(); if (r.dataset.l) return menu(e.clientX, e.clientY, levelMenu(P().levels.find(l => l.id === r.dataset.l))); if (!S.sel.has(r.dataset.el)) goto(byId(r.dataset.el)); menu(e.clientX, e.clientY, elementMenu()); };
+$('#tree').ondblclick = e => { const r = e.target.closest('.row'); if (r && !r.dataset.grp && !e.target.closest('button,input')) rename(r.dataset.el || r.dataset.l); };
+$('#tree').oncontextmenu = e => { const r = e.target.closest('.row'); if (!r) return; e.preventDefault(); if (r.dataset.grp) return; if (r.dataset.l) return menu(e.clientX, e.clientY, levelMenu(P().levels.find(l => l.id === r.dataset.l))); if (!S.sel.has(r.dataset.el)) goto(byId(r.dataset.el)); menu(e.clientX, e.clientY, elementMenu()); };
 $('#tree').onkeydown = e => { const i = e.target; if (i.matches('input')) { e.stopPropagation(); if (e.key === 'Enter') i.blur(); if (e.key === 'Escape') { S.rename = null; renderTree(); } } else if (e.key === 'Enter' && i.matches('.row')) { e.preventDefault(); i.click(); } };
 $('#tree').addEventListener('focusout', e => { const i = e.target; if (!i.dataset.rn || S.rename !== i.dataset.rn) return; const o = byId(i.dataset.rn) || P().levels.find(l => l.id === i.dataset.rn); S.rename = null; if (i.value.trim()) o.name = i.value.trim(); setTimeout(done); });
 
@@ -562,7 +625,7 @@ function renderPanel() {
   const p = P(), s = selEls(), C = codes(p), k = p.settings.metres; let h = '';
   if (!s.length) {
     const l = lvl(), g = p.settings;
-    h = `<div class="sec"><input type="text" class="title" data-k="prj.name" value="${esc(p.name)}" aria-label="${tr`Nome della mappa`}"><div class="meta">${tr`Mappa`}</div></div>
+    h = `<div class="sec"><input type="text" class="title" data-k="prj.name" value="${esc(p.name)}" aria-label="${tr`Nome della mappa`}"><div class="meta">${mapKind(p)}</div></div>${mapSec(p)}
     <div class="sec"><h3>${tr`Livello attivo`}</h3>${F.fr(tr`Nome`, `<input type="text" data-k="lvl.name" value="${esc(l.name)}" aria-label="${tr`Nome del livello`}">`)}${F.fr(tr`Altezza`, F.num('lvl.height', l.height, 'm', 'min=".5"'))}${F.fr(tr`Opacità`, F.range('lvl.opacity', l.opacity, .1, 1, .05, tr`Opacità del livello`))}<textarea data-k="lvl.desc" placeholder="${tr`Note sul livello`}" aria-label="${tr`Note sul livello`}">${esc(l.desc)}</textarea></div>
     <div class="sec"><h3>${tr`Disegno`}</h3>${F.fr(tr`Aggancio`, F.sel('opt.snap', String(S.opt.snap), [['1', tr`1 cella`], ['0.5', tr`Mezza cella`], ['0.25', tr`Un quarto`], ['0', tr`Libero`]], tr`Aggancio alla griglia`))}${F.fr(tr`Una cella`, F.num('set.metres', g.metres, 'm', 'min=".01"'))}${F.fr(tr`Muri`, F.range('set.wall', g.wall, .1, .6, .05, tr`Spessore dei muri`))}${F.fr(tr`Altri livelli`, F.range('set.ghost', g.ghost, 0, 1, .05, tr`Visibilità delle tracce degli altri livelli`))}${F.fr(tr`Tema`, F.sel('set.theme', g.theme, Object.entries(THEMES).map(([a, t]) => [a, t.label]), tr`Tema`))}${F.chk('set.carry', g.carry, tr`Le stanze trascinano contenuto e porte`)}</div>`;
     const st = p.els.filter(e => e.type === 'stair'); if (st.length) h += `<div class="sec"><h3>${tr`Collegamenti tra livelli`}</h3><div class="links">${st.map(e => `<button data-go="${e.id}">${icon('stairs', 14)}<span class="nm">${esc(e.name)}</span><span class="cd">${esc(p.levels[levelIndex(p, e.a.level)].name)} → ${esc(p.levels[levelIndex(p, e.b.level)].name)}</span></button>`).join('')}</div></div>`;
@@ -571,6 +634,7 @@ function renderPanel() {
   } else {
     const e = s[0], a = e.ann, space = e.type === 'room' || e.type === 'corridor';
     h = `<div class="sec"><input type="text" class="title" data-k="el.name" value="${esc(e.name)}" aria-label="${e.type === 'text' ? tr`Testo` : tr`Nome`}"><div class="meta">${C[e.id] ? `<span>${C[e.id]}</span>` : ''}<span>${e.type === 'marker' ? MARKERS[e.kind].label : e.type === 'door' ? DOORS[e.kind] : e.type === 'stair' ? STAIRS[e.kind].label : typeName(e)}</span>${e.locked ? `<span>${tr`Bloccato`}</span>` : ''}</div></div>`;
+    if (e.type === 'room' && proc()) h += roomSec(p, e); if (isSpawn(e)) h += spawnSec(e);
     if (space) h += `<div class="sec"><h3>${tr`Annotazioni`}</h3>${F.fr(tr`Ambiente`, `<input type="text" list="amb" data-k="ann.setting" value="${esc(a.setting)}" placeholder="${tr`Es. Cripta`}" aria-label="${tr`Tipo di ambientazione`}">`)}<datalist id="amb">${SETTINGS_LIST.map(x => `<option value="${tr(x)}">`).join('')}</datalist>${F.fr(tr`Tag`, `<input type="text" data-k="ann.tags" value="${esc(a.tags)}" placeholder="${tr`Separati da virgola`}" aria-label="${tr`Tag`}">`)}<textarea data-k="ann.desc" placeholder="${tr`Descrizione, atmosfera, note di design. @ per taggare un asset`}" aria-label="${tr`Descrizione`}">${esc(a.desc)}</textarea></div>${assetSec(p, e)}${F.list('enemies', tr`Nemici`, a.enemies, tr`Tipo di nemico`, 'enemy', placedIn(p, e, 'enemies'))}${F.list('items', tr`Oggetti`, a.items, tr`Oggetto`, 'item', placedIn(p, e, 'items'))}${F.list('events', tr`Eventi e interazioni`, a.events, tr`Evento`, 'interact', placedIn(p, e, 'events'))}${F.list('fields', tr`Altri campi`, a.fields)}`;
     else if (e.type !== 'text') h += `<div class="sec"><h3>${tr`Annotazioni`}</h3>${e.type === 'marker' && (['enemy', 'boss'].includes(e.kind) || a.asset) ? F.fr(tr`Asset`, F.asset('ann', a)) : ''}${e.kind === 'note' ? F.fr(tr`Tag`, `<input type="text" data-k="ann.tags" value="${esc(a.tags)}" placeholder="${tr`Separati da virgola`}" aria-label="${tr`Tag`}">`) : ''}<textarea data-k="ann.desc" placeholder="${e.kind === 'note' ? tr`Testo dell’annotazione. @ per taggare un asset` : e.type === 'marker' ? tr`Dettagli, comportamento, ricompense` : tr`Note`}" aria-label="${tr`Note`}">${esc(a.desc)}</textarea></div>${assetSec(p, e)}${e.type === 'marker' || e.type === 'stair' ? F.list('fields', tr`Altri campi`, a.fields) : ''}`;
     if (space) {
@@ -579,6 +643,7 @@ function renderPanel() {
     }
     h += (e.type === 'text' ? assetSec(p, e) : '') + `<div class="sec"><h3>${tr`Geometria`}</h3>`;
     if (isGround(e)) h += F.fr(tr`Tipo`, F.sel('el.kind', e.kind, Object.entries(e.type === 'area' ? AREAS : PATHS).map(([a, b]) => [a, b.label]), e.type === 'area' ? tr`Tipo di zona` : tr`Tipo di tracciato`));
+    if (e.type === 'block') h += F.fr(tr`Tipo`, F.sel('el.kind', e.kind, Object.entries(BLOCKS).map(([a, b]) => [a, b.label]), tr`Tipo di blocco`));
     if (isBox(e)) h += F.fr(tr`Posizione`, F.num('box.x', e.x, 'X') + F.num('box.y', e.y, 'Y')) + F.fr(tr`Misure`, F.num('box.w', e.w, tr`L|misura`, 'min=".5"') + F.num('box.h', e.h, tr`P|misura`, 'min=".5"')) + F.fr(tr`Rotazione`, F.num('box.rot', e.rot, '°')) + F.fr(tr`Forma`, F.sel('shape', SHAPES[e.shape] ? e.shape : 'free', [...Object.entries(SHAPES).map(([a, b]) => [a, b.label]), ...(SHAPES[e.shape] ? [] : [['free', tr`Disegnata a mano`]])], tr`Forma`)) + (SHAPES[e.shape]?.round ? '' : F.chk('el.smooth', e.smooth, tr`Contorno curvo`)) + `<p class="empty">${sizeLabel(p, e.w, e.h)}</p>`;
     else if (e.type === 'path') h += F.fr(tr`Larghezza`, F.num('el.w', e.w, '↔', 'min=".05"')) + F.chk('el.smooth', e.smooth, tr`Linea curva`) + `<p class="empty">${tr`Lunghezza ${num(lineLength(pathLine(e)) * k)} m`}</p>`;
     else if (e.type === 'corridor' || e.type === 'wall') h += F.fr(e.type === 'wall' ? tr`Spessore` : tr`Larghezza`, F.num('el.w', e.w, '↔', 'min=".05"')) + (e.type === 'corridor' ? cornerFields(e) + `<p class="empty">${tr`Lunghezza ${num(lineLength(corridorLine(e)) * k)} m`}</p>` : '');
@@ -599,6 +664,7 @@ function setField(k, v, input) {
   const p = P(), e = selEls()[0], [a, ...r] = k.split('.'); if (input.type === 'number') { if (v === '' || !Number.isFinite(+v)) return; v = +v; if (input.min !== '' && v < +input.min) return; } if (input.type === 'range') v = +v; if (input.type === 'checkbox') v = input.checked;
   if (a === 'prj') p.name = v; else if (a === 'lvl') lvl()[r[0]] = v; else if (a === 'set') p.settings[r[0]] = v; else if (a === 'opt') { S.opt[r[0]] = +v; saveOpen(); return; }
   else if (a === 'mk') { const m = byId(r[0]); if (!m) return; if (r[1] === 'name') m.name = v; else m.ann.desc = v; }
+  else if (a === 'map') p[r[0]] = v || undefined; else if (a === 'spw') { const s = e.spawn; if (r[0] === 'list') s.list[+r[1]][r[2]] = v; else { s[r[0]] = v; if (r[0] === 'min') s.max = Math.max(s.max, v); if (r[0] === 'max') s.min = Math.min(s.min, v); } }
   else if (a === 'grp') { if (!v && r[0] !== 'desc') return; for (const m of groupOf(selEls())) if (r[0] === 'desc') m.ann.desc = v; else m[r[0]] = v; }
   else if (a === 'multi') return; else if (a === 'ann') { const o = r.slice(0, -1).reduce((o, x) => o[x], e.ann); o[r.at(-1)] = v; }
   else if (a === 'box') { const b = { [r[0]]: v }; if (SHAPES[e.shape]?.ratio && (r[0] === 'w' || r[0] === 'h')) b.w = b.h = v; setBox(e, b); }
@@ -606,6 +672,7 @@ function setField(k, v, input) {
   else if (a === 'cor') { const n = r[0] === 'curve' ? (v ? cornerRadius(e) : 0) : v; e.pts = e.pts.map((q, i) => n > 0 && isCorner(e.pts, i) ? [q[0], q[1], r[0] === 'curve' && q[2] > 0 ? q[2] : n] : [q[0], q[1]]); }
   else if (a === 'end') { if (r[1] === 'level') { const o = e[r[0] === 'a' ? 'b' : 'a']; if (o.level === v) o.level = e[r[0]].level; } e[r[0]][r[1]] = v; e.level = e.a.level; }
   else if (r[0] === 'showLabel') selEls().forEach(x => setLabel(x, p.settings, v)); else if (r[0] === 'color') selEls().forEach(x => x.color = v); else e[r[0]] = v;
+  for (const x of selEls()) if (isSpawn(x) && !x.spawn) x.spawn = newSpawn([{ name: '', weight: 1 }]);
   changed(true);
 }
 $('#right').oninput = e => { const k = e.target.dataset.k; if (k && e.target.tagName !== 'SELECT') { setField(k, e.target.value, e.target); syncAssets(); if (['el.name', 'grp.name', 'lvl.name', 'prj.name'].includes(k) || /^mk\..+\.name$/.test(k)) { renderTree(); renderTabs(); syncBar(); } } };
@@ -620,6 +687,7 @@ $('#right').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset, el = selEls()[0];
   if (d.asset) return assetsDialog(d.asset); if ('tagin' in d) { const t = $('#right [data-k="ann.desc"]'); t.focus(); return typeIn(t, t.value && !/\s$/.test(t.value) ? ' @' : '@', t.value.length, t.value.length); }
   if (d.go) return goto(byId(d.go)); if (d.col !== undefined) { selEls().forEach(x => x.color = d.col || null); return done(); }
+  if (d.map) return mapAction(d.map); if ('spadd' in d) { el.spawn.list.push({ name: '', weight: 1 }); changed(); return $(`#right [data-k="spw.list.${el.spawn.list.length - 1}.name"]`)?.focus(); } if (d.spdel) { el.spawn.list.splice(+d.spdel, 1); return done(); }
   if (d.add) { el.ann[d.add].push(d.add === 'fields' ? { name: '', note: '' } : { name: '', qty: 1, note: '' }); changed(); return $(`#right [data-k="ann.${d.add}.${el.ann[d.add].length - 1}.name"]`)?.focus(); }
   if (d.del) { const [k, i] = d.del.split('.'); el.ann[k].splice(+i, 1); return done(); }
   if (d.pin) { const [kind, k, i] = d.pin.split('.'), r = el.ann[k][+i], c = el.type === 'room' ? roomCenter(el) : el.pts.some(q => q[2] > 0) ? corridorLine(el)[corridorLine(el).length >> 1] : [(el.pts[0][0] + el.pts[1][0]) / 2, (el.pts[0][1] + el.pts[1][1]) / 2], n = markersIn(P(), el).length, id = uid(); let q = [c[0] + (n % 4 - 1.5) * 1.2, c[1] + 1.5 + Math.floor(n / 4) * 1.2]; if (spaceAt(P(), el.level, q) !== el) q = c; P().els.push({ id, type: 'marker', kind, level: el.level, name: r.name || MARKERS[kind].label, color: null, rot: 0, x: q[0], y: q[1], ann: { ...newAnn(), desc: r.note || '', ...(r.asset && { asset: r.asset }) } }); done(); return toast(tr`“${r.name || MARKERS[kind].label}” aggiunto alla mappa: trascinalo dove serve.`); }
@@ -751,11 +819,11 @@ function assetsDialog(tag) {
   if (tag && p.assets.findIndex(a => a.tag === tag) >= MAX) q = $('#aQ').value = tag;
   list(); const i = tag && $(`#aList [data-an="${p.assets.findIndex(a => a.tag === tag)}"]`); if (i) { i.focus(); i.scrollIntoView({ block: 'center' }); } else $('#aNew').focus();
 }
-function refresh() { if (!P()) return; renderTabs(); renderTree(); renderPanel(); syncBar(); syncTools(); }
+function refresh() { renderTabs(); if (!P()) return; renderTree(); renderPanel(); syncBar(); syncTools(); }
 
 /* ---------- Esportazione ---------- */
 function exportDialog() {
-  const p = P(), o = S.exp ||= { theme: null, scale: 2, names: true, labels: null, codes: true, markers: true, grid: true, legend: true, transparent: false, iso: true }; let cur = lvl().id;
+  const p = P(); if (!p) return; const o = S.exp ||= { theme: null, scale: 2, names: true, labels: null, codes: true, markers: true, grid: true, legend: true, transparent: false, iso: true }; let cur = lvl().id;
   const c = (k, n) => `<label class="chk"><input type="checkbox" data-e="${k}" ${o[k] ?? p.settings[k] ? 'checked' : ''}>${n}</label>`;
   dialog(tr`Esporta mappa`, `<div class="ex"><div><h3>${tr`Livelli`}</h3><div class="exl">${p.levels.toReversed().map(l => `<label class="chk"><input type="checkbox" data-lv="${l.id}" checked>${esc(l.name)}</label>`).join('')}</div>${c('iso', tr`Vista esplosa`)}<h3>${tr`Immagine`}</h3>${F.fr(tr`Tema`, `<select id="eT" aria-label="${tr`Tema`}">${Object.entries(THEMES).map(([k, t]) => `<option value="${k}" ${(o.theme || p.settings.theme) === k ? 'selected' : ''}>${t.label}</option>`).join('')}</select>`)}${F.fr(tr`Risoluzione`, `<select id="eS" aria-label="${tr`Risoluzione`}">${[[1, tr`Normale`], [2, tr`Alta (2×)`], [4, tr`Stampa (4×)`]].map(([v, t]) => `<option value="${v}" ${o.scale === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}<h3>${tr`Contenuto`}</h3>${c('names', tr`Nomi di stanze e corridoi`)}${c('codes', tr`Codici delle stanze`)}${c('labels', tr`Nomi di tutti gli oggetti`)}${c('markers', tr`Punti`)}${c('grid', tr`Griglia`)}${c('legend', tr`Titolo, legenda e scala`)}${c('transparent', tr`Sfondo trasparente`)}</div><div><div class="fr"><span>${tr`Anteprima`}</span><div class="v"><select id="eV" aria-label="${tr`Immagine in anteprima`}">${p.levels.toReversed().map(l => `<option value="${l.id}" ${l.id === cur ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}<option value="iso" ${S.mode === 'iso' ? 'selected' : ''}>${tr`Vista esplosa`}</option></select></div></div><div class="pv" id="pv"></div><p style="max-width:62ch;margin-top:12px">${tr`Il pacchetto contiene le immagini PNG, un documento con tutte le annotazioni e i nomi completi degli asset, un file di testo per ogni stanza e la mappa riapribile in Dedalo.`}</p></div></div>`,
     `<span class="meta" id="eP" role="status"></span><span class="grow"></span><button class="soft" id="ePng">${tr`Solo questa immagine`}</button><button class="primary" id="eZip">${tr`Scarica pacchetto ZIP`}</button>`);
@@ -763,7 +831,7 @@ function exportDialog() {
   const prev = () => { const x = get(), v = $('#eV').value, bad = !x.levels.length; $('#eZip').disabled = bad; $('#ePng').disabled = bad && v === 'iso'; $('#pv').classList.toggle('t', o.transparent); $('#pv').replaceChildren(bad && v === 'iso' ? Object.assign(document.createElement('span'), { textContent: tr`Scegli almeno un livello.` }) : exportCanvas(p, v, { ...x, scale: 1 })); $('#eP').textContent = bad ? tr`Scegli almeno un livello.` : ''; };
   dlg.onchange = e => { const d = e.target.dataset; if (d.e) o[d.e] = e.target.checked; if (e.target.id === 'eT') o.theme = e.target.value; if (e.target.id === 'eS') o.scale = +e.target.value; prev(); }; dlg.onclose = () => { dlg.onchange = dlg.onclose = null; draw(); };
   $('#ePng').onclick = async () => { try { const v = $('#eV').value, b = await toBytes(exportCanvas(p, v, get())); download(new Blob([b], { type: 'image/png' }), `${slug(p.name)}-${v === 'iso' ? tr`vista-esplosa` : slug(p.levels.find(l => l.id === v).name)}.png`); $('#eP').textContent = tr`Immagine pronta.`; } catch (e) { $('#eP').textContent = e.message; } };
-  $('#eZip').onclick = async () => { const b = $('#eZip'); b.disabled = true; try { const z = await buildPackage(p, get(), (i, n) => { if ($('#eP')) $('#eP').textContent = tr`Immagine ${i} di ${n}…`; }); download(z, slug(p.name) + '.zip'); if ($('#eP')) $('#eP').textContent = tr`Pacchetto pronto.`; } catch (e) { $('#eP').textContent = tr`Esportazione non riuscita: ` + e.message; } b.disabled = false; };
+  $('#eZip').onclick = async () => { const b = $('#eZip'); b.disabled = true; try { const z = await buildPackage(p, get(), W(), mapsOf(W()), (i, n) => { if ($('#eP')) $('#eP').textContent = tr`Immagine ${i} di ${n}…`; }); download(z, slug(p.name) + '.zip'); if ($('#eP')) $('#eP').textContent = tr`Pacchetto pronto.`; } catch (e) { $('#eP').textContent = tr`Esportazione non riuscita: ` + e.message; } b.disabled = false; };
   prev();
 }
 function help() {
@@ -773,7 +841,7 @@ function help() {
 
 /* ---------- Tastiera ---------- */
 addEventListener('keydown', e => {
-  if (dlg.open || e.target.matches('input,textarea,select')) return; const m = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), go = f => { e.preventDefault(); f(); };
+  if (dlg.open || e.target.matches('input,textarea,select')) return; if (!$('#start').hidden || S.view !== 'edit') return hubKeys(e); const m = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), go = f => { e.preventDefault(); f(); };
   if (m) { if (k === 'z') go(() => travel(e.shiftKey ? 1 : -1)); else if (k === 'y') go(() => travel(1)); else if (k === 'd') go(duplicate); else if (k === 'c' && S.sel.size) go(copySel); else if (k === 'x' && S.sel.size) go(() => { copySel(); removeSel(); }); else if (k === 'v') go(paste); else if (k === 'a') go(selectAll); else if (k === 's') go(saveFile); else if (k === ',') go(settingsDialog); else if (k === 'e') go(exportDialog); else if (k === 'o') go(() => $('#file').click()); else if (k === '=' || k === '+') go(() => zoomAt(1.25)); else if (k === '-') go(() => zoomAt(.8)); return; }
   if (k === ' ') { if (e.target === cv || e.target === document.body) { e.preventDefault(); S.space = true; cursor(); } return; }
   if (k === 'escape') { if (closeMenu()) return; if (S.drag) return endDrag(e, true); if (cancelDraft()) return; if (S.edit) { S.edit = null; syncTools(); return draw(); } if (S.tool !== 'select') return setTool('select'); return select([]); }
@@ -786,15 +854,15 @@ addEventListener('keydown', e => {
   const t = !e.altKey && TOOLS.find(t => t !== '-' && t[3].toLowerCase() === k); if (t) go(() => setTool(t[0]));
 });
 addEventListener('keyup', e => { if (e.key === ' ') { S.space = false; cursor(); } }); addEventListener('blur', () => { S.space = false; });
-stage.addEventListener('dragover', e => e.preventDefault()); stage.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) importFile(f); });
+addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) importFile(f); });
 
 /* ---------- Avvio ---------- */
-drawChrome();
 function resize() { const r = stage.getBoundingClientRect(), d = devicePixelRatio || 1; VW = Math.max(50, r.width); VH = Math.max(50, r.height); cv.width = Math.round(VW * d); cv.height = Math.round(VH * d); draw(); }
-if (innerWidth < 980) document.body.classList.add('noL'); if (innerWidth < 980) document.body.classList.add('noR');
-resize(); new ResizeObserver(resize).observe(stage);
-{
-  const st = store.get(KEY + '.open', null); if (st?.opt) Object.assign(S.opt, st.opt); if (OPENINGS[S.opt.door]) S.opt.door = 'door';
-  for (const id of st?.open || []) { try { const p = sanitizeProject(store.get(KEY + '.p.' + id)); ensureSeq(p); S.open.push(p); S.hist[p.id] = { a: [JSON.stringify(p)], i: 0 }; } catch { /* mappa rimossa dal browser */ } }
-  if (S.open.length) switchTo(S.open.some(p => p.id === st.cur) ? st.cur : S.open[0].id); else { const p = demoProject(); saveProject(p); openProject(p); }
+/* Chiamato da hub.js, l'ultimo file: riapre i progetti dell'ultima volta e mostra la scelta iniziale. */
+function boot() {
+  drawChrome(); if (innerWidth < 980) document.body.classList.add('noL', 'noR'); resize(); new ResizeObserver(resize).observe(stage);
+  const old = store.get(KEY + '.open', null), list = windex(), st = store.get(KEY + '.wopen', null) || (old && { open: (old.open || []).map(id => 'w' + id), cur: 'w' + old.cur, opt: old.opt });
+  if (st?.opt) Object.assign(S.opt, st.opt); if (OPENINGS[S.opt.door]) S.opt.door = 'door'; if (st?.wui) S.wui = st.wui;
+  for (const id of st?.open || []) if (list.some(x => x.id === id)) { const r = readWorld(id); if (r) openWorld(r.w, r.maps); }
+  if (S.worlds.length) switchWorld(S.worlds.some(w => w.id === st.cur) ? st.cur : S.worlds[0].id); showStart();
 }
