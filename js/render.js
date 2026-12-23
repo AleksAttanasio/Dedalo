@@ -46,8 +46,24 @@ function paintFloors(ctx, p, lid, T) {
   for (const e of L) if (e.type === 'corridor') { const o = corridorOpen(p, e); ctx.strokeStyle = e.color || T.corridor; ctx.lineWidth = e.w; corridorPaths(p, e, o[0], o[1]).forEach(l => { trace(ctx, l); ctx.stroke(); }); }
   for (const j of corridorJoins(p, lid)) { trace(ctx, j.pts); ctx.strokeStyle = j.a.color || T.corridor; ctx.lineWidth = j.w; ctx.stroke(); }
   for (const e of L) if (e.type === 'room') { trace(ctx, roomPoly(e), true); ctx.fillStyle = e.color || T.floor; ctx.fill(); }
-  paintGround(ctx, p, lid, T);
+  paintGround(ctx, p, lid, T); paintBlocks(ctx, p, lid, T);
 }
+/* Blocchi visti dall'alto; in pianta i muri pieni sono disegnati con i muri. */
+function paintBlocks(ctx, p, lid, T) {
+  for (const e of levelEls(p, lid)) if (e.type === 'block') {
+    if (e.kind === 'wall') continue; const col = e.color || BLOCKS[e.kind].color, ink = groundInk(col), P = roomPoly(e), b = { x: e.x, y: e.y, w: e.w, h: e.h };
+    ctx.save(); trace(ctx, P, true); ctx.fillStyle = col; ctx.fill(); ctx.clip(); ctx.strokeStyle = ink; ctx.lineCap = 'round'; ctx.lineWidth = .07;
+    for (let y = 0; y < b.h - .01; y++) for (let x = 0; x < b.w - .01; x++) {
+      const w = Math.min(1, b.w - x), h = Math.min(1, b.h - y), X = b.x + x, Y = b.y + y;
+      if (e.kind === 'crate') { ctx.strokeRect(X + .1, Y + .1, w - .2, h - .2); trace(ctx, [[X + .1, Y + .1], [X + w - .1, Y + h - .1]]); ctx.stroke(); }
+      if (e.kind === 'rock') { trace(ctx, [[X + w * .2, Y + h * .65], [X + w * .4, Y + h * .25], [X + w * .75, Y + h * .35], [X + w * .82, Y + h * .7]]); ctx.stroke(); }
+      if (e.kind === 'spikes') for (const [i, j] of [[.28, .4], [.72, .4], [.5, .8]]) { trace(ctx, [[X + w * (i - .13), Y + h * j], [X + w * i, Y + h * (j - .28)], [X + w * (i + .13), Y + h * j]]); ctx.stroke(); }
+    }
+    ctx.restore(); trace(ctx, P, true); ctx.strokeStyle = e.kind === 'pit' ? mix(T.wall, T.floor, .5) : ink; ctx.lineWidth = .08; if (e.kind === 'pit') ctx.setLineDash([.25, .15]); ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+/* Rocce e casse arrivano a poco più di metà muro. */
+const LOW_BLOCK = .55;
 /* ---------- Terreno: zone e tracciati ---------- */
 const mix = (a, b, t) => { const [x, y] = [a, b].map(h => parseInt(h.slice(1), 16)); return '#' + [16, 8, 0].map(s => Math.round((x >> s & 255) * (1 - t) + (y >> s & 255) * t).toString(16).padStart(2, '0')).join(''); };
 /* I colori si avvicinano a quello del pavimento, così restano leggibili in ogni tema. */
@@ -117,6 +133,7 @@ function paintWalls(ctx, p, lid, color, at = null) {
   for (const e of cor) { const o = corridorOpen(p, e); ctx.lineWidth = Math.max(.01, e.w - t); corridorPaths(p, e, o[0] || -t / 2, o[1] || -t / 2).forEach(l => { trace(ctx, l); cut(() => ctx.stroke()); }); }
   for (const j of joins) { trace(ctx, j.pts); ctx.lineWidth = Math.max(.01, j.w - t); cut(() => ctx.stroke()); }
   for (const e of L) if (e.type === 'wall') { trace(ctx, e.pts); ctx.lineWidth = e.w; ctx.lineCap = 'square'; ctx.stroke(); ctx.lineCap = 'butt'; }
+  for (const e of L) if (e.type === 'block' && (at === null ? e.kind === 'wall' : BLOCKS[e.kind].solid && (e.kind === 'wall' || at < LOW_BLOCK))) { trace(ctx, roomPoly(e), true); ctx.fill(); }
   for (const e of L) if (e.type === 'door' && (at === null || openAt(p, e, at))) {
     ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.rot * Math.PI / 180);
     trace(ctx, openingShape(e, doorDepth(p, e) + t * .5), true); cut(() => ctx.fill()); ctx.restore();
@@ -306,8 +323,8 @@ function renderView(ctx, p, v, o) {
     const res = Math.min(v.cam.zoom * S, 3000 / Math.max(B.w, B.h)), px = wallH * v.cam.zoom * v.cp * S, n = Math.min(60, Math.ceil(px / 1.2));
     const layer = (name, col, at) => { const w = buffer(name, B.w * res, B.h * res); w.setTransform(res, 0, 0, res, -B.x * res, -B.y * res); paintWalls(w, p, l.id, col, at); return w.canvas; };
     /* Lo strato si ridisegna solo dove finestre e buchi iniziano o finiscono. */
-    const cuts = levelEls(p, l.id).filter(isOpening); let side, was;
-    for (let k = 0; k < n; k++) { const f = k / n, key = cuts.map(e => +openAt(p, e, f)).join(''); if (key !== was) { side = layer('side', T.side, f); was = key; } v.apply(c, h, wallH * f); c.drawImage(side, B.x, B.y, side.width / res, side.height / res); if (cuts.length) paintGlass(c, p, l.id, f); }
+    const cuts = levelEls(p, l.id).filter(isOpening), low = levelEls(p, l.id).some(e => e.type === 'block' && BLOCKS[e.kind].solid); let side, was;
+    for (let k = 0; k < n; k++) { const f = k / n, key = cuts.map(e => +openAt(p, e, f)).join('') + (low && f < LOW_BLOCK ? 'b' : ''); if (key !== was) { side = layer('side', T.side, f); was = key; } v.apply(c, h, wallH * f); c.drawImage(side, B.x, B.y, side.width / res, side.height / res); if (cuts.length) paintGlass(c, p, l.id, f); }
     const top = layer('top', T.wall, n > 0 ? 1 : null); v.apply(c, h, wallH); c.drawImage(top, B.x, B.y, top.width / res, top.height / res);
     if (o.sel) for (const e of levelEls(p, l.id)) if (o.sel.has(e.id)) { v.apply(c, h, wallH); outline(c, e, l.id, v); }
     paintLabels(c, p, l.id, v, T, o, h);

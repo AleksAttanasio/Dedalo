@@ -18,6 +18,6 @@ export async function connect(port, prefix) {
     const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value;
   };
-  await send('Runtime.enable'); await until('avvio dell’editor', () => run('document.readyState === "complete" && !!P()'));
+  await send('Runtime.enable'); await until('avvio dell’editor', () => run('document.readyState === "complete" && typeof S !== "undefined" && !!S.wui'));
   return { send, run, errors, shot: async () => Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'), close: () => ws.close() };
 }

@@ -78,18 +78,28 @@ function assetTable(p, lids) {
 const assetNote = o => o.asset ? ` (${o.asset})` : '';
 const listMd = (t, a) => { const r = a.filter(x => x.name?.trim()); return r.length ? `**${t}**\n\n${r.map(x => `- ${x.qty > 1 ? x.qty + '× ' : ''}${x.name}${assetNote(x)}${x.note ? ` — ${x.note}` : ''}`).join('\n')}\n\n` : ''; };
 /* Un punto su una riga: nota, campi liberi e tag. */
-const markerMd = m => { const a = m.ann, x = [a.desc?.trim().replace(/\n+/g, ' '), ...a.fields.filter(f => f.name?.trim()).map(f => `${f.name}: ${f.note || '—'}`), a.tags && tr`tag: ${a.tags}`].filter(Boolean); return `- ${MARKERS[m.kind].label}: ${m.name}${assetNote(a)}${x.length ? ` — ${x.join('; ')}` : ''}`; };
+/* Peso di ogni voce in percentuale sul totale. */
+const poolMd = l => { const L = l.filter(r => r.name?.trim()), t = L.reduce((s, r) => s + r.weight, 0); return L.map(r => `${r.name}${assetNote(r)} ${num(t ? r.weight / t * 100 : 100 / L.length)}%`).join(', '); };
+const spawnMd = s => [tr`probabilità ${num(s.chance)}%`, s.min === s.max ? tr`quantità ${s.min}` : tr`quantità da ${s.min} a ${s.max}`, poolMd(s.list) && tr`possibili: ${poolMd(s.list)}`].filter(Boolean).join('; ');
+/* Progetto a cui appartiene la mappa in esportazione: serve ai nomi delle classi. */
+let mdWorld = null;
+const classPath = (w, kind, id) => lineage(w[kind], id).map(c => c.name).join(' → ');
+const markerMd = m => { const a = m.ann, x = [isSpawn(m) && m.spawn && spawnMd(m.spawn), a.desc?.trim().replace(/\n+/g, ' '), ...a.fields.filter(f => f.name?.trim()).map(f => `${f.name}: ${f.note || '—'}`), a.tags && tr`tag: ${a.tags}`].filter(Boolean); return `- ${MARKERS[m.kind].label}: ${m.name}${assetNote(a)}${x.length ? ` — ${x.join('; ')}` : ''}`; };
 const groundMd = (p, e) => { const b = e.type === 'area' && (e.rot ? e : boundsOf(roomPoly(e))), k = p.settings.metres, d = e.ann.desc?.trim().replace(/\n+/g, ' '); return `- ${typeName(e)}: ${e.name} (${b ? sizeLabel(p, b.w, b.h) : tr`lunghezza ${num(lineLength(pathLine(e)) * k)} m, larghezza ${num(e.w * k)} m`})${d ? ` — ${d}` : ''}`; };
+/* Caselle occupate dai blocchi di una stanza, per tipo. */
+function blocksIn(p, el) {
+  if (el.type !== 'room') return ''; const n = {}, P = roomPoly(el); for (const b of levelEls(p, el.level)) if (b.type === 'block' && inPoly([b.x + b.w / 2, b.y + b.h / 2], P)) n[b.kind] = (n[b.kind] || 0) + Math.max(1, Math.round(b.w * b.h)); return Object.entries(n).map(([k, v]) => `${BLOCKS[k].label} × ${v}`).join(', ');
+}
 function elementMd(p, e, h = '###') {
   const a = e.ann, k = p.settings.metres, C = codes(p), code = C[e.id]; let s = `${h} ${code ? code + ' — ' : ''}${e.name}\n\n`;
   const facts = [[tr`Tipo`, e.type === 'room' ? tr`Stanza ${low(SHAPES[e.shape]?.label || tr`disegnata a mano`)}` : e.type === 'stair' ? STAIRS[e.kind].label : TYPES[e.type]]];
   if (e.type === 'room') { const b = e.rot ? e : boundsOf(roomPoly(e)); facts.push([tr`Dimensioni`, sizeLabel(p, b.w, b.h)]); }
   if (e.type === 'corridor') { facts.push([tr`Dimensioni`, tr`lunghezza ${num(lineLength(corridorLine(e)) * k)} m, larghezza ${num(e.w * k)} m`]); }
   if (e.type === 'stair') { const n = q => { const l = p.levels.find(l => l.id === q.level), r = spaceAt(p, q.level, [q.x, q.y]); return l.name + (r ? ` (${C[r.id]} ${r.name})` : ''); }; facts.push([tr`Inizio`, n(e.a)], [tr`Fine`, n(e.b)]); }
-  if (a.setting) facts.push([tr`Ambientazione`, a.setting]);
+  if (a.setting) facts.push([tr`Ambientazione`, a.setting]); if (e.cls && mdWorld && classIn(mdWorld.rooms, e.cls)) facts.push([tr`Classe`, classPath(mdWorld, 'rooms', e.cls)]);
   if (a.tags) facts.push([tr`Tag`, a.tags]);
   for (const f of a.fields) if (f.name?.trim()) facts.push([f.name, f.note || '—']);
-  if (e.type === 'room' || e.type === 'corridor') { const c = connections(p, e); if (c.length) facts.push([tr`Collegamenti`, c.map(x => (C[x.el.id] ? C[x.el.id] + ' ' : '') + x.el.name + (['diretto', 'scala'].includes(x.via) ? '' : tr` (tramite ${x.via})`)).join(', ')]); const g = groundIn(p, e); if (g.length) facts.push([tr`Terreno`, g.map(x => x.name).join(', ')]); }
+  if (e.type === 'room' || e.type === 'corridor') { const c = connections(p, e); if (c.length) facts.push([tr`Collegamenti`, c.map(x => (C[x.el.id] ? C[x.el.id] + ' ' : '') + x.el.name + (['diretto', 'scala'].includes(x.via) ? '' : tr` (tramite ${x.via})`)).join(', ')]); const g = groundIn(p, e); if (g.length) facts.push([tr`Terreno`, g.map(x => x.name).join(', ')]); const b = blocksIn(p, e); if (b) facts.push([tr`Blocchi`, b]); }
   s += facts.map(([n, v]) => `- **${n}:** ${v}`).join('\n') + '\n\n';
   if (a.desc) s += a.desc.trim() + '\n\n';
   s += listMd(tr`Nemici`, a.enemies) + listMd(tr`Oggetti`, a.items) + listMd(tr`Eventi e interazioni`, a.events);
@@ -102,6 +112,7 @@ function buildMarkdown(p, lids, img) {
   const L = p.levels.filter(l => lids.includes(l.id)), n = t => p.els.filter(e => e.type === t && lids.includes(e.type === 'stair' ? e.a.level : e.level)).length;
   const X = s => expandAssets(p, s); let s = tr`# ${p.name}\n\n${L.length} ${L.length === 1 ? tr`livello` : tr`livelli`}, ${n('room')} stanze, ${n('corridor')} corridoi, ${n('stair')} scale, ${n('marker')} punti.\n\n`;
   if (img.iso) s += tr`![Vista esplosa](${img.iso})\n\n`;
+  if (p.role) s += [`- **${tr`Classe`}:** ${mdWorld && p.cls && classPath(mdWorld, p.role === 'room' ? 'rooms' : 'levels', p.cls) || '—'}`, `- **${tr`Origine`}:** ${p.origin === 'gen' ? tr`generata, seme ${p.seed}` : tr`disegnata a mano`}`].join('\n') + '\n\n';
   for (const l of L) {
     s += X(tr`## Livello ${levelIndex(p, l.id) + 1} — ${l.name}\n\n`); if (l.desc) s += X(l.desc.trim()) + '\n\n'; if (img[l.id]) s += `![${l.name}](${img[l.id]})\n\n`;
     const C = codes(p), E = p.els.filter(e => e.level === l.id).sort((a, b) => (C[a.id] || '').localeCompare(C[b.id] || '', LANG, { numeric: true })), sp = [...E.filter(e => e.type === 'room'), ...E.filter(e => e.type === 'corridor')];
@@ -114,13 +125,69 @@ function buildMarkdown(p, lids, img) {
   }
   s += assetTable(p, lids); return s.trimEnd() + '\n';
 }
-async function buildPackage(p, o, progress = () => {}) {
-  const files = [], img = {}, root = slug(p.name) + '/'; let i = 0; const L = p.levels.filter(l => o.levels.includes(l.id)), tot = L.length + (o.iso ? 1 : 0);
+/* Una mappa di un progetto porta con sé anche il documento del progetto: classi, grafo e set. */
+async function buildPackage(p, o, w, maps, progress) {
+  const root = slug(p.name) + '/', files = await mapFiles(p, o, root, w, progress); if (w && (w.mode === 'proc' || maps.length > 1)) files.push({ name: root + tw`progetto.md`, data: worldMd(w, maps) }); return makeZip(files);
+}
+async function mapFiles(p, o, root, w = null, progress = () => {}) {
+  geo.clear(); mdWorld = w; const files = [], img = {}; let i = 0; const L = p.levels.filter(l => o.levels.includes(l.id)), tot = L.length + (o.iso ? 1 : 0);
   for (const l of L) { progress(++i, tot); const n = tr`mappa/${String(levelIndex(p, l.id) + 1).padStart(2, '0')}-${slug(l.name)}.png`; files.push({ name: root + n, data: await toBytes(exportCanvas(p, l.id, o)) }); img[l.id] = n; }
   if (o.iso) { progress(++i, tot); files.push({ name: root + tr`mappa/vista-esplosa.png`, data: await toBytes(exportCanvas(p, 'iso', o)) }); img.iso = tr`mappa/vista-esplosa.png`; }
   files.push({ name: root + tr`annotazioni.md`, data: buildMarkdown(p, o.levels, img) }); const C = codes(p);
   for (const e of p.els) if ((e.type === 'room' || e.type === 'corridor') && o.levels.includes(e.level)) files.push({ name: tr`${root}stanze/${C[e.id]}-${slug(e.name)}.md`, data: elementMd(p, e, '#').trimEnd() + '\n' });
-  files.push({ name: root + slug(p.name) + '.dedalo.json', data: projectJson(p) });
-  return makeZip(files);
+  files.push({ name: root + slug(p.name) + '.dedalo.json', data: projectJson(p) }); geo.clear();
+  return files;
 }
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 600000); }
+
+/* ---------- Progetto ---------- */
+const worldJson = (w, maps) => JSON.stringify({ ...w, maps: maps.map(p => JSON.parse(projectJson(p))) }, null, 2);
+const mdCell = s => String(s).replace(/\|/g, '\\|').replace(/\n+/g, ' '), mdTable = (head, rows) => `| ${head.join(' | ')} |\n|${' --- |'.repeat(head.length)}\n${rows.map(r => `| ${r.map(mdCell).join(' | ')} |`).join('\n')}\n\n`;
+/* Valore di un parametro di classe, in parole. */
+function paramText(w, kind, k, v) {
+  const [type, , opts] = paramsOf(kind)[k], nm = id => classIn(w.rooms, id)?.name || '?';
+  if (type === 'enum') return opts[v]; if (type === 'multi') return v.map(x => opts === FOOTPRINTS ? x : opts[x].label).join(', '); if (type === 'color') return v || '—'; if (type === 'ids') return v.length ? v.map(nm).join(', ') : tw`tutte`;
+  if (type === 'pool') return poolMd(v) || '—'; if (type === 'loot') return v.filter(x => x.name).map(x => `${x.name}${x.asset ? ` (${x.asset})` : ''}: ${num(x.chance)}%, ${x.min}–${x.max}`).join('; ') || '—'; if (type === 'rules') return v.length ? v.map(r => nm(r.cls)).join(', ') : '—'; return num(v);
+}
+function classMd(w, kind, id) {
+  const L = lineage(w[kind], id), c = L.at(-1), R = resolved(w, kind, id); let s = `### ${L.map(x => x.name).join(' → ')}\n\n${c.desc ? c.desc.trim() + '\n\n' : ''}`;
+  const from = k => { const o = originOf(w, kind, id, k); return o === c ? tw`propria` : o ? tw`ereditata da ${o.name}` : tw`predefinita`; }; s += mdTable([tw`Parametro`, tw`Valore`, tw`Origine`], Object.keys(paramsOf(kind)).map(k => [PARAM_LABELS[k], paramText(w, kind, k, R[k]), from(k)]));
+  if (kind === 'levels' && R.rules.length) s += `**${tw`Regole delle stanze`}**\n\n` + mdTable([tw`Classe`, tw`Presenza`, tw`Peso`, tw`Minimo`, tw`Massimo`, PARAM_LABELS.place, PARAM_LABELS.near, PARAM_LABELS.doorMax, tw`Nemici ×`, tw`Sottoclassi`], R.rules.map(r => { const q = resolved(w, 'rooms', r.cls); return [q.name, num(r.chance) + '%', num(r.weight), r.min, r.max ?? '∞', PLACES[r.place ?? q.place], paramText(w, 'rooms', 'near', r.near ?? q.near), r.doorMax ?? q.doorMax, num(r.eMul), r.sub ? tw`sì` : tw`no`]; }));
+  return s;
+}
+const nodeName = (w, maps, n) => n.map ? maps.find(p => p.id === n.map)?.name || '?' : classIn(w.levels, n.cls)?.name || '?';
+function graphMd(w, G, maps) {
+  const by = new Map(G.nodes.map(n => [n.id, n])), start = new Set(startNodes(G)), nm = id => nodeName(w, maps, by.get(id)), pin = (id, m) => { const e = m && maps.find(p => p.id === by.get(id).map)?.els.find(e => e.id === m); return e ? ` (${e.name})` : ''; };
+  let s = mdTable([tw`Nodo`, tw`Tipo`, tw`Partenza`, tw`Quantità`], G.nodes.map(n => [nodeName(w, maps, n), n.map ? (maps.find(p => p.id === n.map)?.origin === 'gen' ? tw`livello generato` : tw`mappa unica`) : tw`classe di livello`, start.has(n) ? tw`sì` : '', n.map ? 1 : n.min === n.max ? n.min : `${n.min}–${n.max}`]));
+  if (G.links.length) s += mdTable([tw`Da`, tw`A`, tw`Direzione`, tw`Nome`, tw`Probabilità`], G.links.map(l => [nm(l.a) + pin(l.a, l.from), nm(l.b) + pin(l.b, l.to), l.kind === 'one' ? tw`solo andata` : tw`andata e ritorno`, l.name || '—', num(l.chance) + '%'])); return s;
+}
+/* Documento del progetto: collegamenti, classi con tutti i parametri, galleria e set generati. img: { graph, sets: { id } } */
+function worldMd(w, maps, img = {}) {
+  const name = w.name || maps[0]?.name || tw`Progetto`; let s = `# ${name}\n\n${w.mode === 'proc' ? tw`Progetto procedurale` : tw`Progetto open world`}, ${tw`mappe: ${maps.length}`}.\n\n${w.desc ? w.desc.trim() + '\n\n' : ''}`;
+  if (w.graph.nodes.length) s += `## ${tw`Mappa dei collegamenti`}\n\n${img.graph ? `![${tw`Mappa dei collegamenti`}](${img.graph})\n\n` : ''}${graphMd(w, w.graph, maps)}`;
+  if (w.mode === 'proc') {
+    if (w.levels.length) s += `## ${tw`Classi di livello`}\n\n${classTree(w.levels).map(({ c }) => classMd(w, 'levels', c.id)).join('')}`; if (w.rooms.length) s += `## ${tw`Classi di stanza`}\n\n${classTree(w.rooms).map(({ c }) => classMd(w, 'rooms', c.id)).join('')}`;
+    const R = maps.filter(p => p.role === 'room'); if (R.length) s += `## ${tw`Stanze della galleria`}\n\n` + mdTable([tw`Stanza`, tw`Classe`, tw`Origine`, tw`Punti di spawn`], R.map(p => [p.name, classPath(w, 'rooms', p.cls) || '—', p.origin === 'gen' ? tw`generata` : tw`disegnata`, p.els.filter(isSpawn).map(e => `${e.name}: ${spawnMd(e.spawn)}`).map(t => expandAssets(p, t)).join(' · ') || '—']));
+    for (const g of w.sets) s += `## ${g.name}\n\n${tw`Seme ${g.seed}`}\n\n${img.sets?.[g.id] ? `![${g.name}](${img.sets[g.id]})\n\n` : ''}${graphMd(w, g, maps)}`;
+  }
+  return s.trimEnd() + '\n';
+}
+/* Il grafo come immagine: un riquadro per nodo, frecce dove si va solo in un verso. */
+function graphCanvas(w, G, maps, T) {
+  const W = 200, H = 64, pad = 60, S = 2, b = boundsOf(G.nodes.flatMap(n => [[n.x, n.y], [n.x + W, n.y + H]])), cv = document.createElement('canvas'); cv.width = Math.min(12000, (b.w + pad * 2) * S); cv.height = Math.min(12000, (b.h + pad * 2) * S); const c = cv.getContext('2d'), by = new Map(G.nodes.map(n => [n.id, n]));
+  c.fillStyle = T.bg; c.fillRect(0, 0, cv.width, cv.height); const k = Math.min(cv.width / (b.w + pad * 2), cv.height / (b.h + pad * 2)); c.setTransform(k, 0, 0, k, (pad - b.x) * k, (pad - b.y) * k); c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (const l of G.links) { const q = linkCurve(by.get(l.a), by.get(l.b), W, H); c.strokeStyle = T.dim; c.lineWidth = 2; if (l.chance < 100) c.setLineDash([6, 5]); c.beginPath(); c.moveTo(...q[0]); c.bezierCurveTo(...q[1], ...q[2], ...q[3]); c.stroke(); c.setLineDash([]); if (l.kind === 'one') { const a = Math.atan2(q[3][1] - q[2][1], q[3][0] - q[2][0]); trace(c, [[0, 0], [-11, 6], [-11, -6]].map(p => { const [x, y] = rotate(...p, a); return [q[3][0] + x, q[3][1] + y]; }), true); c.fillStyle = T.dim; c.fill(); } if (l.name) { c.font = `500 12px ${FONT}`; haloText(c, l.name, (q[0][0] + 3 * q[1][0] + 3 * q[2][0] + q[3][0]) / 8, (q[0][1] + 3 * q[1][1] + 3 * q[2][1] + q[3][1]) / 8, T.ink, T.bg); } }
+  for (const n of G.nodes) { const col = (n.cls && resolved(w, 'levels', n.cls).color) || (n.map && w.mode === 'proc' && resolved(w, 'levels', maps.find(p => p.id === n.map)?.cls).color) || T.floor; c.beginPath(); c.roundRect(n.x, n.y, W, H, 12); c.fillStyle = col; c.fill(); c.strokeStyle = T.wall; c.lineWidth = 1.5; c.stroke(); c.font = `600 15px ${FONT}`; c.fillStyle = inkOn(col); c.fillText(nodeName(w, maps, n), n.x + W / 2, n.y + H / 2, W - 20); }
+  return cv;
+}
+/* Curva tra due nodi: esce dal lato rivolto verso l'altro. Restituisce i quattro punti di una Bézier. */
+function linkCurve(a, b, W, H) {
+  const A = [a.x + W / 2, a.y + H / 2], B = [b.x + W / 2, b.y + H / 2], dx = B[0] - A[0], dy = B[1] - A[1], v = Math.abs(dx) < W * .9 && Math.abs(dy) > H, k = v ? 1 : 0, s = Math.sign(v ? dy : dx) || 1, h = (v ? H : W) / 2, p = [...A], q = [...B]; p[k] += s * h; q[k] -= s * h; const m = Math.max(24, Math.abs(q[k] - p[k]) / 2), c = [...p], d = [...q]; c[k] += s * m; d[k] -= s * m; return [p, c, d, q];
+}
+/* Tutto il progetto in uno ZIP: documento e file riapribile, più una cartella per ogni mappa. */
+async function buildWorldPackage(w, maps, o, progress = () => {}) {
+  const name = w.name || maps[0]?.name || tw`Progetto`, root = slug(name) + '/', files = [], img = { sets: {} }, G = async (g, n) => { files.push({ name: root + n, data: await toBytes(graphCanvas(w, g, maps, THEMES[o.theme])) }); return n; };
+  if (w.graph.nodes.length) img.graph = await G(w.graph, tw`grafo.png`); for (const s of w.sets) img.sets[s.id] = await G(s, `${slug(s.name)}-${s.id}.png`); let i = 0; const used = new Set();
+  for (const p of maps) { progress(++i, maps.length); let d = slug(p.name), n = 2; const base = d, dir = p.role === 'room' ? tw`galleria` : p.set ? slug(w.sets.find(s => s.id === p.set)?.name || p.set) : tw`mappe`; while (used.has(dir + d)) d = `${base}-${n++}`; used.add(dir + d); files.push(...await mapFiles(p, { ...o, levels: p.levels.map(l => l.id), iso: o.iso && p.levels.length > 1 }, `${root}${dir}/${d}/`, w)); }
+  files.push({ name: root + tw`progetto.md`, data: worldMd(w, maps, img) }, { name: root + slug(name) + '.dedalo.json', data: worldJson(w, maps) }); return makeZip(files);
+}

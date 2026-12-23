@@ -61,7 +61,16 @@ const ICONS = {
   fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1',
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
   flip: 'M12 3v18M9 7L3 17h6zM15 7l6 10h-6z',
-  cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9'
+  cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
+  block: 'M4 4h7v7H4zM13 13h7v7h-7zM13 4h7v7h-7zM4 13h7v7H4z',
+  spawn: 'M12 8v8M8 12h8M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5',
+  spawnItem: 'M12 8l4 4-4 4-4-4zM8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5',
+  graph: 'M4 4h6v5H4zM14 4h6v5h-6zM9 15h6v5H9zM7 9v3h10V9M12 12v3',
+  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  tree: 'M4 4h6v4H4zM14 10h6v4h-6zM14 17h6v4h-6zM7 8v11h7M7 12h7',
+  dice: 'M4 4h16v16H4zM8 8h1v1H8zM15 8h1v1h-1zM11.5 11.5h1v1h-1zM8 15h1v1H8zM15 15h1v1h-1z',
+  link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
+  wand: 'M5 19L15 9M17 3v4M15 5h4M20 11v3M18.5 12.5h3M8 4v3M6.5 5.5h3'
 };
 const icon = (n, s = 16) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 
@@ -92,6 +101,8 @@ const MARKERS = {
   interact: { label: 'Interazione', plural: 'Interazioni', color: '#38cfd6', icon: 'tap' },
   npc: { label: 'PNG', plural: 'PNG', color: '#b9a2ff', icon: 'user' },
   trap: { label: 'Trappola', plural: 'Trappole', color: '#ff8a5c', icon: 'trap' },
+  spawnEnemy: { label: 'Spawn nemici', plural: 'Spawn nemici', color: '#ff7d9c', icon: 'spawn' },
+  spawnItem: { label: 'Spawn oggetti', plural: 'Spawn oggetti', color: '#ffd98a', icon: 'spawnItem' },
   start: { label: 'Inizio', plural: 'Inizio', color: '#e9e9ee', icon: 'play' },
   exit: { label: 'Uscita', plural: 'Uscite', color: '#a3d65c', icon: 'exit' },
   note: { label: 'Annotazione', plural: 'Annotazioni', color: '#ffe08a', icon: 'note' }
@@ -117,15 +128,28 @@ const PATHS = {
   rail: { label: 'Binari', color: '#b0a59a', w: 1.2 }, fence: { label: 'Recinzione', color: '#b58a55', w: .4 }, route: { label: 'Percorso', color: '#f5c542', w: .2 }, line: { label: 'Linea', color: '#d0d0d8', w: .15 }
 };
 const isGround = e => e.type === 'area' || e.type === 'path', groundKind = e => (e.type === 'area' ? AREAS : PATHS)[e.kind];
-/* Stanze e zone hanno la stessa geometria: riquadro, forma e rotazione. */
-const isBox = e => e.type === 'room' || e.type === 'area';
-const TYPES = { room: 'Stanza', corridor: 'Corridoio', wall: 'Muro', door: 'Porta', stair: 'Scala', marker: 'Punto', text: 'Testo', area: 'Zona', path: 'Tracciato' };
-const typeName = e => isGround(e) ? groundKind(e).label : isOpening(e) || e.type === 'marker' && e.kind === 'note' ? (DOORS[e.kind] || MARKERS[e.kind].label) : TYPES[e.type];
+/* Blocchi: caselle piene o vuote dentro le stanze. solid = si vede in altezza; pass = ci si cammina sopra. */
+const BLOCKS = {
+  wall: { label: 'Muro pieno', color: '#c9c9d1', solid: 1 }, rock: { label: 'Roccia', color: '#8b867f', solid: 1 }, crate: { label: 'Cassa', color: '#a97b48', solid: 1 },
+  pit: { label: 'Fossa', color: '#0b0b0e' }, spikes: { label: 'Spine', color: '#8f3d43', pass: 1 }
+};
+/* Punti di spawn: probabilità in %, quantità e voci tra cui estrarre, ognuna con il suo peso. */
+const isSpawn = e => e.type === 'marker' && (e.kind === 'spawnEnemy' || e.kind === 'spawnItem');
+const newSpawn = (list = []) => ({ chance: 100, min: 1, max: 1, list });
+function cleanSpawn(s) {
+  const n = (v, f, a, b) => clamp(Number.isFinite(+v) && v !== null && v !== '' ? +v : f, a, b), min = Math.round(n(s?.min, 1, 0, 99));
+  return { chance: n(s?.chance, 100, 0, 100), min, max: Math.max(min, Math.round(n(s?.max, 1, 0, 99))), list: cleanPool(s?.list) };
+}
+const cleanPool = l => (Array.isArray(l) ? l : []).filter(r => r && typeof r === 'object').map(r => ({ name: String(r.name ?? ''), weight: clamp(Number.isFinite(+r.weight) ? +r.weight : 1, 0, 1000), ...(typeof r.asset === 'string' && r.asset && { asset: r.asset }) }));
+/* Stanze, zone e blocchi hanno la stessa geometria: riquadro, forma e rotazione. */
+const isBox = e => e.type === 'room' || e.type === 'area' || e.type === 'block';
+const TYPES = { room: 'Stanza', corridor: 'Corridoio', wall: 'Muro', door: 'Porta', stair: 'Scala', marker: 'Punto', text: 'Testo', area: 'Zona', path: 'Tracciato', block: 'Blocco' };
+const typeName = e => isGround(e) ? groundKind(e).label : isSpawn(e) ? MARKERS[e.kind].label : isOpening(e) || e.type === 'marker' && e.kind === 'note' ? (DOORS[e.kind] || MARKERS[e.kind].label) : TYPES[e.type];
 const SETTINGS_LIST = ['Atrio', 'Armeria', 'Biblioteca', 'Caverna', 'Cripta', 'Cucina', 'Dormitorio', 'Esterno', 'Foresta', 'Giardino', 'Hangar', 'Laboratorio', 'Magazzino', 'Mensa', 'Miniera', 'Prigione', 'Rovine', 'Sala del trono', 'Santuario', 'Sala macchine', 'Ufficio'];
 const SWATCHES = ['#55565e', '#6b5f55', '#7a4a45', '#76623a', '#4e6a4a', '#3f6a6a', '#456087', '#5b5089', '#7a4c74'];
 
 /* Le etichette dei cataloghi seguono la lingua scelta. */
-for (const C of [SHAPES, MARKERS, STAIRS, AREAS, PATHS]) Object.values(C).forEach(o => localized(o, ['label', 'plural']));
+for (const C of [SHAPES, MARKERS, STAIRS, AREAS, PATHS, BLOCKS]) Object.values(C).forEach(o => localized(o, ['label', 'plural']));
 for (const C of [DOORS, TYPES]) localized(C, Object.keys(C));
 
 const newAnn = () => ({ setting: '', desc: '', enemies: [], items: [], events: [], tags: '', fields: [] });
@@ -168,6 +192,7 @@ function mapTexts(o, f) {
   o.name = f(o.name); if ('desc' in o) o.desc = f(o.desc); const a = o.ann; if (!a) return;
   for (const k of ['setting', 'desc', 'tags']) a[k] = f(a[k]); if (a.asset) a.asset = f(a.asset);
   for (const k of ['enemies', 'items', 'events', 'fields']) for (const r of a[k]) { r.name = f(r.name); r.note = f(r.note); if (r.asset) r.asset = f(r.asset); }
+  for (const r of o.spawn?.list || []) { r.name = f(r.name); if (r.asset) r.asset = f(r.asset); }
 }
 function assetsIn(p, ...objs) {
   const out = new Set(); if (p.assets.length) for (const o of objs) mapTexts(clone(o), s => replaceTags(s, t => { const a = findAsset(p, t); if (a) out.add(a); return null; })); return [...out];
@@ -182,7 +207,7 @@ function removeAssets(p, list) {
 }
 /* Un asset tolto e poi rimesso in libreria torna collegato ai nemici che ne conservano il nome. */
 function relinkEnemies(p) {
-  const by = new Map(p.assets.map(a => [a.name, a.tag])); for (const e of p.els) for (const o of [e.ann, ...e.ann.enemies]) if (by.has(o.asset)) o.asset = '@' + by.get(o.asset);
+  const by = new Map(p.assets.map(a => [a.name, a.tag])); for (const e of p.els) for (const o of [e.ann, ...e.ann.enemies, ...e.spawn?.list || []]) if (by.has(o.asset)) o.asset = '@' + by.get(o.asset);
 }
 /* Sostituisce un testo nei nomi o nei tag (field) di più asset. Restituisce quanti sono cambiati e quanti no perché il risultato è vuoto o già usato. */
 function replaceInAssets(p, list, field, find, to) {
@@ -249,6 +274,9 @@ function sanitizeProject(d) {
   if (!THEMES[S.theme]) S.theme = 'dark';
   S.wall = clamp(fin(S.wall, .25), .05, 1); S.metres = clamp(fin(S.metres, 1), .01, 1000); S.ghost = clamp(fin(S.ghost, .35), 0, 1);
   const p = { ...base, id: String(d.id || base.id).replace(/[^\w-]/g, ''), settings: S };
+  /* Posto della mappa nel suo progetto: vedi world.js. */
+  for (const k of ['world', 'cls', 'set']) if (typeof d[k] === 'string') p[k] = d[k].replace(/[^\w-]/g, '');
+  if (['room', 'level'].includes(d.role)) p.role = d.role; if (['grid', 'free'].includes(d.layout)) p.layout = d.layout; if (d.origin === 'gen') p.origin = 'gen'; if (Number.isFinite(d.seed)) p.seed = d.seed;
   p.levels = d.levels.map(l => { const n = { ...newLevel(tr`Livello`), ...l }; n.id = String(n.id); n.name = String(n.name); n.opacity = clamp(fin(n.opacity, 1), .1, 1); n.height = clamp(fin(n.height, 3), .5, 100); return n; });
   /* Le mappe create prima degli asset non hanno la libreria: parte vuota e i loro testi restano intatti. */
   addAssets(p, (Array.isArray(d.assets) ? d.assets : []).filter(a => a && typeof a.name === 'string'));
@@ -260,6 +288,7 @@ function sanitizeProject(d) {
     if (e.color && !/^#[0-9a-f]{6}$/i.test(e.color)) e.color = null;
     if (e.type === 'corridor' && Array.isArray(e.pts) && e.pts.every(pt)) e.pts = e.pts.map(([x, y, r]) => Number.isFinite(r) && r > 0 ? [x, y, r] : [x, y]);
     if (isGround(e) && !Object.hasOwn(e.type === 'area' ? AREAS : PATHS, e.kind)) return false;
+    if (e.type === 'block' && !Object.hasOwn(BLOCKS, e.kind)) return false;
     if (isBox(e)) return [e.x, e.y, e.w, e.h].every(Number.isFinite) && e.w > 0 && e.h > 0 && (SHAPES[e.shape] || (Array.isArray(e.pts) && e.pts.length > 2 && e.pts.every(pt)));
     if (e.type === 'corridor' || e.type === 'wall' || e.type === 'path') return Array.isArray(e.pts) && e.pts.length > 1 && e.pts.every(pt) && e.w > 0;
     if (e.type === 'stair') return STAIRS[e.kind] && e.w > 0 && [e.a, e.b].every(k => k && ids.has(k.level) && Number.isFinite(k.x) && Number.isFinite(k.y));
@@ -274,6 +303,7 @@ function sanitizeProject(d) {
     for (const [k, min] of [['sill', 0], ['tall', .1]]) if (k in e && !(Number.isFinite(e[k]) && e[k] >= min)) delete e[k];
     if ('pass' in e && typeof e.pass !== 'boolean') delete e.pass;
     if (!Number.isFinite(e.seq)) delete e.seq; delete e.assets;
+    if (isSpawn(e)) e.spawn = cleanSpawn(e.spawn); else delete e.spawn; for (const k of ['cls', 'lay']) if (k in e) { if (typeof e[k] === 'string') e[k] = e[k].replace(/[^\w-]/g, ''); else delete e[k]; }
     return { rot: 0, color: null, ...e, id, name: String(e.name || typeName(e)), ann };
   });
   return p;

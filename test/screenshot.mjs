@@ -11,8 +11,13 @@ const p = spawn(chrome, ['--headless=new', '--remote-debugging-port=9444', `--us
 try {
   const page = await connect(9444, url), shot = async n => { await sleep(600); writeFileSync(`docs/immagini/${n}.png`, await page.shot()); };
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false });
-  await page.run(`setLang('it'); drawChrome(); { const p = demoProject(); saveProject(p); S.open.length = 0; openProject(p); }`); await sleep(500); await page.run(`fit(); select([P().els.find(e => e.name === 'Navata').id])`); await shot('pianta');
+  await page.run(`setLang('it'); drawChrome(); openProject(demoProject())`); await sleep(500); await page.run(`fit(); select([P().els.find(e => e.name === 'Navata').id])`); await shot('pianta');
   await page.run(`select([]); setMode('iso')`); await sleep(400); await page.run('fit()'); await shot('esploso');
-  await page.run('exportDialog()'); await shot('esporta'); if (page.errors.length) throw new Error(page.errors.join('\n')); page.close();
+  await page.run('exportDialog()'); await shot('esporta');
+  await page.run(`dlg.close(); showStart()`); await sleep(900); await shot('inizio');
+  await page.run(`hideStart(); createProc('rooms'); makeSet(7, 'Set 1')`); await sleep(400); await shot('grafo');
+  await page.run(`setView('classes')`); await shot('classi');
+  await page.run(`H.tab = 'inst'; setView('gallery')`); await sleep(500); await shot('galleria');
+  if (page.errors.length) throw new Error(page.errors.join('\n')); page.close();
 } finally { p.kill(); await sleep(800); rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); }
 process.exit(0);
