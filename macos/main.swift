@@ -2,8 +2,8 @@ import Cocoa
 import WebKit
 import UniformTypeIdentifiers
 
-/// Lingua di menu e avvisi: l'ultima usata dall'editor o, al primo avvio, quella del sistema.
-var lang = UserDefaults.standard.string(forKey: "lang") ?? (Locale.preferredLanguages.first?.hasPrefix("it") == true ? "it" : "en")
+/// Lingua di menu e avvisi: l'ultima usata dall'editor o, al primo avvio, l'inglese.
+var lang = UserDefaults.standard.string(forKey: "lang") ?? "en"
 func tr(_ it: String, _ en: String) -> String { lang == "it" ? it : en }
 
 /// Serve i file dell'editor dal pacchetto dell'app: un'origine fissa mantiene stabili le mappe salvate.

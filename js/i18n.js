@@ -2,7 +2,7 @@
 /* Lingua dell'interfaccia. L'italiano è scritto nel codice e fa da chiave: tr`Livello “${nome}” eliminato` cerca 'Livello “{0}” eliminato'
    nel dizionario della lingua scelta. Un suffisso come |finestra distingue due usi della stessa parola e non si vede mai.
    Per aggiungere una lingua: una voce in LANGS e il suo dizionario in DICT. test/lingua.mjs segnala le traduzioni mancanti. */
-const LANGS = { it: 'Italiano', en: 'English' }, LANG_KEY = 'dedalo.lang';
+const LANGS = { it: 'Italiano', en: 'English' }, LANG_KEY = 'dedalo.language'; // 'dedalo.lang' è delle versioni di prova, che vi salvavano anche lingue mai scelte
 const DICT = { en: {
   /* Tasti */
   'Maiusc': 'Shift', 'Canc': 'Del', '⌥clic': '⌥click', 'doppio clic': 'double-click', 'Doppio clic': 'Double-click', 'Pag↑ Pag↓': 'PgUp PgDn', 'Spazio + trascina': 'Space + drag', '⌘ + rotella': '⌘ + wheel',
@@ -227,15 +227,15 @@ const DICT = { en: {
   'Stanze che scelgono i vicini: la dispensa sta solo accanto alla cucina, il bagno accanto alla camera.': 'Rooms that choose their neighbors: the pantry only sits next to the kitchen, the bathroom next to the bedroom.'
 } };
 
-/* 'auto' segue il sistema: italiano se è la sua lingua, altrimenti inglese. */
+/* 'auto' segue il sistema, se la sua lingua è disponibile; altrimenti inglese. */
 const autoLang = () => { const l = (navigator.language || 'it').slice(0, 2).toLowerCase(); return LANGS[l] ? l : 'en'; };
-/* Chi ha già delle mappe usava Dedalo quando era solo in italiano: resta in italiano finché non sceglie altro. */
-let langPref = 'auto', LANG; try { const l = localStorage.getItem(LANG_KEY); langPref = LANGS[l] ? l : l === null && localStorage.getItem('dedalo.v1.index') ? 'it' : 'auto'; } catch { /* memoria non disponibile */ }
-function setLang(pref) {
+/* Si parte in inglese, qualunque sia il sistema. Si salva solo la lingua scelta in Impostazioni. */
+let langPref = 'en', LANG; try { const l = localStorage.getItem(LANG_KEY); if (LANGS[l] || l === 'auto') langPref = l; } catch { /* memoria non disponibile */ }
+function setLang(pref, save = true) {
   langPref = LANGS[pref] ? pref : 'auto'; LANG = langPref === 'auto' ? autoLang() : langPref;
-  try { localStorage.setItem(LANG_KEY, langPref); } catch { /* vale fino alla chiusura */ }
+  if (save) try { localStorage.setItem(LANG_KEY, langPref); } catch { /* vale fino alla chiusura */ }
 }
-setLang(langPref);
+setLang(langPref, false);
 const textOf = s => { const k = typeof s === 'string' ? s : s.reduce((a, x, i) => `${a}{${i - 1}}${x}`); return (DICT[LANG]?.[k] ?? k).replace(/\|[a-z]+$/, ''); };
 const fillIn = (t, v) => v.length ? t.replace(/\{(\d)\}/g, (_, i) => v[i]) : t;
 /* Nei progetti procedurali “Livello” è il livello di gioco (il floor): i livelli sovrapposti di una mappa si chiamano allora “Piani”. */
